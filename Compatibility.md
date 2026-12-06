@@ -1,13 +1,19 @@
-# Assembler compatibility
+# Compatibility
+
+How nuon-llvm's tools do on existing NUON software: the disassembler and
+assembler on commercial games, and the linker and assembler on the NUON SDK's
+sample programs.
+
+## Commercial software: disassembling and reassembling
 
 How the NUON disassembler and assembler do on commercial NUON software.
 Each program's code was disassembled with `llvm-objdump`, reassembled
 with `llvm-mc -nuon-exact-encoding` at its original address, and compared
 byte for byte with the original. The tool is `utils/nuon-roundtrip.py`.
 
-Tested: nuon-llvm [88f7609](https://github.com/jim-edwards/nuon-llvm/commit/88f7609) on 2026-12-06, eight commercial discs.
+Tested: nuon-llvm [140c546](https://github.com/jim-edwards/nuon-llvm/commit/140c546) on 2026-12-06, eight commercial discs.
 
-## Results
+### Results
 
 | Program | Code bytes | Packets | Reassembled identically | Size markers | Not decoded (bytes) |
 |---|---:|---:|---:|---:|---:|
@@ -24,7 +30,7 @@ Tested: nuon-llvm [88f7609](https://github.com/jim-edwards/nuon-llvm/commit/88f7
 \* Linked into a single section of code and data, so all of it was
 disassembled; some of the packets are data that happens to decode.
 
-## What the columns mean
+### What the columns mean
 
 - **Packets**: instruction packets the disassembler decoded.
 - **Reassembled identically**: packets whose reassembled bytes equal the
@@ -39,10 +45,109 @@ disassembled; some of the packets are data that happens to decode.
   (data, mostly). They are reassembled as `.dc.b` and also come out
   identical.
 
-## Gaps
+### Gaps
 
 None found: every decoded packet reassembles to the original bytes.
 
-Gaps in the assembler's support for llama *source*, which these
-results don't exercise, are listed in the
-[design document](https://github.com/jim-edwards/nuon-llvm/blob/main/docs/design.md#llama-syntax).
+## SDK samples: linking
+
+Every sample program in the NUON SDK that builds on Linux was built with the
+SDK as usual, recording each `vmld` command. Each was then linked again by
+`nuon-ld` with the same options, objects and libraries, and the two
+executables compared: every section's load address, run address, size and
+contents, and the value of every global symbol. The tool is
+`utils/nuon-link-compare.py`.
+
+Tested: nuon-llvm [140c546](https://github.com/jim-edwards/nuon-llvm/commit/140c546) on 2026-12-06.
+**55 of 55 identical.** VMBalls3, VMBalls4 and showjpeg were also run in
+Nuance: the screenshots from both builds are identical.
+
+<details>
+<summary>All 55 programs</summary>
+
+| Sample | Program | Result |
+|---|---|---|
+| AGL/Demo1 | `sample.cof` | Identical |
+| Audio/MIDI-Custom-Bank | `banktest.cof` | Identical |
+| Audio/MIDI-Direct-API | `apitest.cof` | Identical |
+| Audio/MIDI-Parser | `play.cof` | Identical |
+| Audio/Mixer | `mixer.cof` | Identical |
+| Audio/NISE-Streaming | `stream.cof` | Identical |
+| Audio/NISE-Streaming-Jukebox | `stream.cof` | Identical |
+| Audio/PCMPlaySample | `pcm1.cof` | Identical |
+| Audio/PCMPlaySample-SDRAM | `pcm.cof` | Identical |
+| Audio/PCMSetPitch | `pcm3.cof` | Identical |
+| Audio/PCMVoiceOn | `pcm2.cof` | Identical |
+| Audio/PlayWav | `wave.cof` | Identical |
+| BIOS-Stuff/LoadGame | `loadgame.cof` | Identical |
+| BIOS-Stuff/TimerTest | `timertest.cof` | Identical |
+| Diagnostics/sysinfo | `sysinfo.cof` | Identical |
+| Diagnostics/version | `version.cof` | Identical |
+| Game-Controllers/DeadZone | `deadzone.cof` | Identical |
+| Games/Open_SameGame | `sg.cof` | Identical |
+| Games/SameGame | `SameGame.cof` | Identical |
+| Graphics/raydemo | `demo.cof` | Identical |
+| Hello-World | `hello.cof` | Identical |
+| Impulse/Demo1 | `sample.cof` | Identical |
+| Jpeg/showjpeg | `showjpeg.cof` | Identical |
+| m3dl/2d-Balls | `2dballs.cof` | Identical |
+| m3dl/3d-Object | `3dobject.cof` | Identical |
+| m3dl/Alpha-Blending | `transparency.cof` | Identical |
+| m3dl/Background | `bground.cof` | Identical |
+| m3dl/Transparency | `transparency.cof` | Identical |
+| Media-Access/deviceinfo | `deviceinfo.cof` | Identical |
+| Media-Access/N50x-CD-Reading | `playmidi.cof` | Identical |
+| Media-Access/Read-Callback | `dataread.cof` | Identical |
+| Media-Access/readtest | `dataread.cof` | Identical |
+| mgl/blend | `blend.cof` | Identical |
+| mgl/room | `room.cof` | Identical |
+| mgl/simple | `simple.cof` | Identical |
+| Miscellaneous/VMBalls3 | `vmballs.cof` | Identical |
+| Miscellaneous/Ycrcb | `ycrcb.cof` | Identical |
+| mml2d/demo2d | `demo2d.cof` | Identical |
+| mml2d/life | `life.cof` | Identical |
+| mml2d/speedclut | `speedclut.cof` | Identical |
+| mml2d/test | `sample2d.cof` | Identical |
+| Mml3d/Cubes | `test3d.cof` | Identical |
+| Mml3d/Mixed2d | `mixed.cof` | Identical |
+| Multi-Processor/mpethread | `fractal.cof` | Identical |
+| Multi-Processor/startmpe | `multi.cof` | Identical |
+| NUON-Programming-Series/DMA-Sample/Assembly | `showpic.cof` | Identical |
+| NUON-Programming-Series/DMA-Sample/C | `showpic.cof` | Identical |
+| NUON-Programming-Series/mml2d/Rectangle | `rectangle.cof` | Identical |
+| NUON-Programming-Series/mml2d/Rectangle2 | `rectangle2.cof` | Identical |
+| Sprites/VMBalls4 | `vmballs.cof` | Identical |
+| Terminal-Emulator/Hello-World | `hello.cof` | Identical |
+| Terminal-Emulator/Sky | `term-emulator.cof` | Identical |
+| Video/Overlay | `vidoverlay.cof` | Identical |
+| Video/safearea | `safearea.cof` | Identical |
+| Video/Screensaver | `saver.cof` | Identical |
+
+</details>
+
+The samples that did not build on Linux need tools the SDK only has for
+Windows, so they had no `vmld` output to compare with.
+
+## SDK samples: assembling with llvm-mc
+
+The same links again, with every object whose source is hand-written llama
+assembly in the sample (data files, MPE code) assembled by `llvm-mc
+-nuon-cache` instead of llama. (`mgcc`'s output is left alone: it relies on
+llama's optimizer, `-O`, which the assembler does not have.)
+
+| Result | Samples |
+|---|---|
+| Identical | 20 |
+| Different | 1: DMA-Sample/Assembly |
+| Not assembled | 2: Graphics/raydemo and Terminal-Emulator/Sky (the same `sky.s`) |
+
+### Gaps
+
+- **DMA-Sample/Assembly**: with `-c`, llama adds padding around stores to
+  absolute addresses (`st_s r0,odmacptr`) in a way that depends on the packets
+  that follow. The rule isn't known yet.
+- **sky.s** uses `.while`, vector element operands (`pixel0[3]`) and the
+  two-operand forms of `add_p`, `sub_p`, `addm` and `subm`.
+
+The other known gaps in the assembler's support for llama source are listed
+in the [design document](https://github.com/jim-edwards/nuon-llvm/blob/main/docs/design.md#llama-syntax).
