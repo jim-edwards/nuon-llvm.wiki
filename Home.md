@@ -5,8 +5,10 @@ built on LLVM. So far it has a C compiler (clang) that is compatible with
 the VM Labs compiler (mgcc) and links with the SDK's libraries, a C++
 compiler with LLVM's C++ standard library, an assembler
 and disassembler compatible with the VM Labs assembler (llama), a linker that
-lays programs out as the VM Labs linker (vmld) does, and converters between
-ELF and the COFF used by the NUON SDK, the BIOS and Nuance.
+lays programs out as the VM Labs linker (vmld) does, converters between
+ELF and the COFF used by the NUON SDK, the BIOS and Nuance, and replacements
+for the SDK's tools that prepare programs for discs: `vmstrip`, `coffpack`,
+`CreateNuonCD` (which needs Windows) and `vmmakeapp` (signing for DVD).
 
 - [Compatibility](Compatibility): how the disassembler and assembler do on
   commercial NUON software, and the compiler and linker on the SDK's sample

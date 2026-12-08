@@ -5,7 +5,8 @@ Every push is built and tested on Linux and Windows by GitHub Actions. The
 contain `clang` and `clang++` (with clang's headers and runtime library
 under `lib/clang`, and the C++ runtime under `lib/nuon` and `include`),
 `llc`, `llvm-ar`, `llvm-mc`, `llvm-objdump`, `llvm-readobj`, `ld.lld`,
-`nuon-ld`, `nuon-elf2cof` and `nuon-cof2elf`.
+`nuon-ld`, `nuon-elf2cof`, `nuon-cof2elf`, and the disc tools
+`nuon-vmstrip`, `nuon-coffpack`, `nuon-createcd` and `nuon-makeapp`.
 
 To build it yourself you need CMake, Ninja, Python 3.12 or later, git and a
 C++17 compiler. The [README](https://github.com/jim-edwards/nuon-llvm#building)
