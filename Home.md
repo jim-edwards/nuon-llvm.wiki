@@ -2,7 +2,8 @@
 
 An open-source toolchain for the VM Labs NUON media processor (the MPE),
 built on LLVM. So far it has a C compiler (clang) that is compatible with
-the VM Labs compiler (mgcc) and links with the SDK's libraries, an assembler
+the VM Labs compiler (mgcc) and links with the SDK's libraries, a C++
+compiler with LLVM's C++ standard library, an assembler
 and disassembler compatible with the VM Labs assembler (llama), a linker that
 lays programs out as the VM Labs linker (vmld) does, and converters between
 ELF and the COFF used by the NUON SDK, the BIOS and Nuance.

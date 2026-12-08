@@ -135,7 +135,9 @@ for `mgcc` (through a wrapper script named `mgcc`, with the SDK's own
 makefiles), and run in Nuance's headless runner next to the `mgcc` build.
 Screenshots were taken at frames 100, 200 and 300 and compared.
 
-Tested: nuon-llvm [4f8a306](https://github.com/jim-edwards/nuon-llvm/commit/4f8a306) on 2026-12-07.
+Tested: nuon-llvm [4f8a306](https://github.com/jim-edwards/nuon-llvm/commit/4f8a306) on 2026-12-07, and again with
+[14a6002](https://github.com/jim-edwards/nuon-llvm/commit/14a6002) (the C++
+compiler, which changed startup and stores) with the same results.
 
 | Result | Programs |
 |---|---|
@@ -146,8 +148,13 @@ Tested: nuon-llvm [4f8a306](https://github.com/jim-edwards/nuon-llvm/commit/4f8a
 The programs whose screens depend on timing show a clock, an animation or a
 random sequence. clang's code takes a different number of cycles from
 `mgcc`'s, so they are caught at a different moment; the screens show the
-same things. All the samples that `mgcc` builds on Linux also build with
+same things. All the C samples that `mgcc` builds on Linux also build with
 clang.
+
+The two C++ samples, AGL/Demo1 and Impulse/Demo1, are not in the table. They
+use the SDK's C++ libraries (AGL and Impulse), which `mg++` built with the
+GCC 2.95 C++ ABI; clang++ uses the current C++ ABI, so they still need
+`mg++`.
 
 <details>
 <summary>All 53 programs</summary>
