@@ -1,8 +1,8 @@
 # Compatibility
 
 How nuon-llvm's tools do on existing NUON software: the disassembler and
-assembler on commercial games, and the linker and assembler on the NUON SDK's
-sample programs.
+assembler on commercial games, and the compiler, linker and assembler on the
+NUON SDK's sample programs.
 
 ## Commercial software: disassembling and reassembling
 
@@ -127,6 +127,95 @@ Nuance: the screenshots from both builds are identical.
 
 The samples that did not build on Linux need tools the SDK only has for
 Windows, so they had no `vmld` output to compare with.
+
+## SDK samples: compiling with clang
+
+Every C sample in the SDK was built with `clang --target=nuon` standing in
+for `mgcc` (through a wrapper script named `mgcc`, with the SDK's own
+makefiles), and run in Nuance's headless runner next to the `mgcc` build.
+Screenshots were taken at frames 100, 200 and 300 and compared.
+
+Tested: nuon-llvm [4f8a306](https://github.com/jim-edwards/nuon-llvm/commit/4f8a306) on 2026-12-07.
+
+| Result | Programs |
+|---|---|
+| Identical screenshots | 37 |
+| Different only in timing (checked by eye) | 15 |
+| No screen in either build | 1 |
+
+The programs whose screens depend on timing show a clock, an animation or a
+random sequence. clang's code takes a different number of cycles from
+`mgcc`'s, so they are caught at a different moment; the screens show the
+same things. All the samples that `mgcc` builds on Linux also build with
+clang.
+
+<details>
+<summary>All 53 programs</summary>
+
+| Sample | Program | Result |
+|---|---|---|
+| Audio/MIDI-Custom-Bank | `banktest.cof` | Identical |
+| Audio/MIDI-Direct-API | `apitest.cof` | Identical |
+| Audio/MIDI-Parser | `play.cof` | Identical |
+| Audio/Mixer | `mixer.cof` | Identical |
+| Audio/NISE-Streaming-Jukebox | `stream.cof` | Identical |
+| Audio/NISE-Streaming | `stream.cof` | Identical |
+| Audio/PCMPlaySample-SDRAM | `pcm.cof` | Identical |
+| Audio/PCMPlaySample | `pcm1.cof` | Identical |
+| Audio/PCMSetPitch | `pcm3.cof` | Identical |
+| Audio/PCMVoiceOn | `pcm2.cof` | Identical |
+| Audio/PlayWav | `wave.cof` | Identical |
+| BIOS-Stuff/LoadGame | `loadgame.cof` | No screen in either build (it starts another program) |
+| BIOS-Stuff/TimerTest | `timertest.cof` | Timing: prints a running clock (one microsecond apart) |
+| Diagnostics/sysinfo | `sysinfo.cof` | Identical |
+| Diagnostics/version | `version.cof` | Identical |
+| Game-Controllers/DeadZone | `deadzone.cof` | Identical |
+| Games/Open_SameGame | `sg.cof` | Timing: scrolling title screen at a different scroll position |
+| Games/SameGame | `SameGame.cof` | Timing: starts a few frames later; identical by frame 300 |
+| Graphics/raydemo | `demo.cof` | Timing: renders at a different speed; identical by frame 300 |
+| Hello-World | `hello.cof` | Identical |
+| Jpeg/showjpeg | `showjpeg.cof` | Identical |
+| m3dl/2d-Balls | `2dballs.cof` | Identical |
+| m3dl/3d-Object | `3dobject.cof` | Identical |
+| m3dl/Alpha-Blending | `transparency.cof` | Identical |
+| m3dl/Background | `bground.cof` | Timing: frame counter |
+| m3dl/Transparency | `transparency.cof` | Timing: moving sprites |
+| Media-Access/deviceinfo | `deviceinfo.cof` | Identical |
+| Media-Access/N50x-CD-Reading | `playmidi.cof` | Identical |
+| Media-Access/Read-Callback | `dataread.cof` | Identical |
+| Media-Access/readtest | `dataread.cof` | Identical |
+| mgl/blend | `blend.cof` | Identical |
+| mgl/room | `room.cof` | Timing: frame counter shown at a different moment |
+| mgl/simple | `simple.cof` | Identical |
+| Miscellaneous/VMBalls3 | `vmballs.cof` | Timing: moving sprites |
+| Miscellaneous/Ycrcb | `ycrcb.cof` | Timing: automatic brightness cycle at a different step |
+| mml2d/demo2d | `demo2d.cof` | Identical |
+| mml2d/life | `life.cof` | Timing: random start |
+| mml2d/speedclut | `speedclut.cof` | Identical |
+| mml2d/test | `sample2d.cof` | Timing: rotating circle |
+| Mml3d/Cubes | `test3d.cof` | Identical |
+| Mml3d/Mixed2d | `mixed.cof` | Timing: rotating cubes |
+| Multi-Processor/mpethread | `fractal.cof` | Identical |
+| Multi-Processor/startmpe | `multi.cof` | Timing: scrolling bars |
+| NUON-Programming-Series/DMA-Sample/Assembly | `showpic.cof` | Identical |
+| NUON-Programming-Series/DMA-Sample/C | `showpic.cof` | Identical |
+| NUON-Programming-Series/mml2d/Rectangle | `rectangle.cof` | Identical |
+| NUON-Programming-Series/mml2d/Rectangle2 | `rectangle2.cof` | Identical |
+| Sprites/VMBalls4 | `vmballs.cof` | Identical |
+| Terminal-Emulator/Hello-World | `hello.cof` | Identical |
+| Terminal-Emulator/Sky | `term-emulator.cof` | Identical |
+| Video/Overlay | `vidoverlay.cof` | Timing: text fade at a different step |
+| Video/safearea | `safearea.cof` | Identical |
+| Video/Screensaver | `saver.cof` | Timing: random colours |
+
+</details>
+
+### Gaps found
+
+- Variadic calls, found by this comparison and fixed before the results
+  above: `mgcc` passes the named arguments before the last one in
+  registers. Until clang matched that, every `sprintf` into a buffer
+  printed garbage.
 
 ## SDK samples: assembling with llvm-mc
 
