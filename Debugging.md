@@ -18,7 +18,7 @@ through a small USB adapter in controller port 1.
 | Breakpoints by function, file and line | yes | yes |
 | Step, continue, backtrace, variables, memory | yes | yes (see [Limits](#limits)) |
 | All four MPEs | yes, as threads | MPE3 only |
-| Stop a running program (Ctrl-C) | yes | not yet |
+| Stop a running program (Ctrl-C) | yes | yes, in the program's own code |
 | Start-up | instant | about 5 minutes to load the stub |
 
 ## Building a program for debugging
@@ -305,12 +305,26 @@ sequenceDiagram
    (lldb) memory read -s4 -fx -c3 0x80700074
    0x80700074: 0x00030007 0x00090012 0x00000000
    (lldb) breakpoint delete -f
-   (lldb) kill
+   (lldb) continue
+   Process 1 resuming
+   ^C
+   Process 1 stopped
+   * thread #1, stop reason = signal SIGINT
+          frame #0: 0x80700014 bptest-g.elf`tick(x=<unavailable>) at bptest.c:9:5
+      8   	    ticks++;
+   -> 9   	    return x + 3;
+   (lldb) bt
+   * thread #1, stop reason = signal SIGINT
+      * frame #0: 0x80700014 bptest-g.elf`tick(x=<unavailable>) at bptest.c:9:5
+        frame #1: 0x80700048 bptest-g.elf`test_main at bptest.c:15:19
+   (lldb) expression ticks
+   (volatile long) $0 = 47529379
+   (lldb) detach
    ```
 
-   End with `kill`: it leaves the program stopped and the stub ready for
-   the next session. `detach` lets the program run on, and with no
-   breakpoints left nothing stops it again until the player is restarted.
+   Ctrl-C stops the running program about a tenth of a second later. After
+   `detach` the program runs on, and the next `nuondbg.py` command or LLDB
+   connection stops it again the same way.
 
 `nuondbg.py version`, `nuondbg.py regs` and `nuondbg.py read ADDR LEN`
 are quick checks without LLDB. The stub stays loaded while the player is
@@ -339,6 +353,12 @@ on, so one load serves any number of LLDB sessions.
   then resumes and removes them at the stop.
 - **Resuming**: the stub raises the exception interrupt itself; the vector
   restores the program's registers and returns into it.
+- **Break-in**: while the program runs, the HAL keeps reading the
+  adapter's status in the background, each read started from the last
+  one's callback. When the PC sends anything (`nuondbg.py` sends two zero
+  bytes on Ctrl-C), the next interrupt that finds the program in its own
+  code stops it there. It never stops the program inside a BIOS call,
+  whose locks the stub may need.
 - **Caches**: after writing code the stub flushes the data cache and clears
   the instruction cache tags.
 - **Faults**: the BIOS sets every `excephalten` bit but the breakpoint's,
@@ -363,9 +383,9 @@ What the N501 taught us on the way, which Nuance did not:
 ## Limits
 
 - **MPE3 only**, the MPE the BIOS and programs share.
-- **No break-in yet**: after `continue` the stub answers again only when the
-  program reaches a breakpoint. After `detach` with no breakpoints left, the
-  player has to be restarted for the next session.
+- **Break-in waits for the program's own code**: a program inside a long
+  BIOS call stops when the call returns, and code running from MPE local
+  memory is not stopped until it is back in main memory.
 - **A program idling in `for (;;);`** stops there as if at a breakpoint: it
   is the same branch to itself as the trap.
 - **2-byte packets**: the 4-byte trap covers the start of the next packet
@@ -387,7 +407,7 @@ What the N501 taught us on the way, which Nuance did not:
 | The stub answers some commands but not others | A stray byte on the debug link port put the stub one byte out of step. Write a single zero byte to the `Nuon debug link` port; set up the udev rule above. |
 | The adapter's ports vanish and come back | It was reflashed or reset; put the ports in raw mode again (`stty raw -echo`). |
 | `nuondbg.py` says nuonstub 1 has no loop traps | An older stub is loaded: load the current one, or give `--trap intsrc`, whose stops come a packet late (see [How the stub works](#how-the-stub-works)). |
-| After `detach` the stub never answers | The program is running with no breakpoint to stop it. Restart the player; end sessions with `kill` instead. |
+| After `detach` the stub never answers | An older stub (nuonstub 2 or earlier) has no break-in: restart the player and load the current one. |
 
 ## Other players
 
