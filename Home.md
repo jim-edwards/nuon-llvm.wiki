@@ -14,6 +14,9 @@ for the SDK's tools that prepare programs for discs: `vmstrip`, `coffpack`,
   commercial NUON software, and the compiler and linker on the SDK's sample
   programs.
 - [Building](Building): building the tools and running the tests.
+- [Debugging](Debugging): LLDB on programs in Nuance, and on a real NUON
+  player through a USB adapter in controller port 1 (tested on the Samsung
+  DVD-N501 only).
 - [Design](https://github.com/jim-edwards/nuon-llvm/blob/main/docs/design.md):
   how it fits together, the facts about the hardware and the VM Labs tools it
   relies on, and what is not supported yet.

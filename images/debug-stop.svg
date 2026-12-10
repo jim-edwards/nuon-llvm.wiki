@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="500" viewBox="0 0 1000 500" role="img" aria-label="How nuonstub stops and resumes a program on MPE3">
+<title>How nuonstub stops and resumes a program on MPE3</title>
+<defs><marker id="arrow-1a7f37" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/></marker><marker id="arrow-57606a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker></defs>
+<rect x="0.5" y="0.5" width="999" height="499" rx="12" fill="#ffffff" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="28" y="40" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="21" fill="#1f2328" font-weight="700" text-anchor="start">Stopping a program without stopping the player</text>
+<text x="28" y="63" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" fill="#59636e" font-weight="400" text-anchor="start">The stub shares MPE3 with the BIOS: it takes the exception interrupt, and the BIOS keeps running the controller port.</text>
+<rect x="40" y="100" width="220" height="92" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="52" y="124" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#59636e" font-weight="700" text-anchor="start">MPE3</text>
+<text x="52" y="143" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14.5" fill="#1f2328" font-weight="700" text-anchor="start">Your program</text>
+<text x="52" y="163" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#59636e" font-weight="400" text-anchor="start">runs on MPE3 until it</text>
+<text x="52" y="180" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#59636e" font-weight="400" text-anchor="start">reaches a trap packet</text>
+<rect x="390" y="100" width="230" height="92" rx="8" fill="#fef3c7" stroke="#c2410c" stroke-width="1.5"/>
+<text x="402" y="124" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#59636e" font-weight="700" text-anchor="start">HARDWARE</text>
+<text x="402" y="143" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14.5" fill="#1f2328" font-weight="700" text-anchor="start">Exception interrupt</text>
+<text x="402" y="163" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#59636e" font-weight="400" text-anchor="start">intsrc bit 0, a level-1</text>
+<text x="402" y="180" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#59636e" font-weight="400" text-anchor="start">interrupt</text>
+<rect x="740" y="100" width="220" height="92" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="752" y="124" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#59636e" font-weight="700" text-anchor="start">NUONSTUB</text>
+<text x="752" y="143" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14.5" fill="#1f2328" font-weight="700" text-anchor="start">Stub vector</text>
+<text x="752" y="163" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#59636e" font-weight="400" text-anchor="start">intvec1 = 0x80740000</text>
+<text x="752" y="180" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#59636e" font-weight="400" text-anchor="start">(two BIOS stores patched)</text>
+<path d="M262,146 L386,146" fill="none" stroke="#57606a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-57606a)"/>
+<text x="324" y="138" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" fill="#59636e" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">trap</text>
+<path d="M622,146 L736,146" fill="none" stroke="#57606a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-57606a)"/>
+<rect x="740" y="262" width="220" height="92" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="752" y="286" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14.5" fill="#1f2328" font-weight="700" text-anchor="start">Save the registers</text>
+<text x="752" y="306" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#59636e" font-weight="400" text-anchor="start">r0-r31, cc, pc, rz and</text>
+<text x="752" y="323" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#59636e" font-weight="400" text-anchor="start">the control registers</text>
+<path d="M850,194 L850,258" fill="none" stroke="#1a7f37" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-1a7f37)"/>
+<text x="850" y="230" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" fill="#59636e" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">exception</text>
+<rect x="390" y="262" width="230" height="92" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="402" y="286" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14.5" fill="#1f2328" font-weight="700" text-anchor="start">nuonstub at base level</text>
+<text x="402" y="306" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#59636e" font-weight="400" text-anchor="start">answers the PC over the</text>
+<text x="402" y="323" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#59636e" font-weight="400" text-anchor="start">HAL link; BIOS interrupts run</text>
+<path d="M738,308 L624,308" fill="none" stroke="#1a7f37" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-1a7f37)"/>
+<text x="681" y="300" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" fill="#59636e" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">rti</text>
+<rect x="40" y="262" width="220" height="92" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="52" y="286" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14.5" fill="#1f2328" font-weight="700" text-anchor="start">Resume</text>
+<text x="52" y="306" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#59636e" font-weight="400" text-anchor="start">the stub raises the exception;</text>
+<text x="52" y="323" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#59636e" font-weight="400" text-anchor="start">the vector restores, rti</text>
+<path d="M388,308 L264,308" fill="none" stroke="#1a7f37" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-1a7f37)"/>
+<text x="326" y="300" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" fill="#59636e" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">continue / step</text>
+<path d="M150,260 L150,196" fill="none" stroke="#1a7f37" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-1a7f37)"/>
+<rect x="740" y="396" width="220" height="76" rx="8" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/>
+<text x="752" y="420" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14.5" fill="#1f2328" font-weight="700" text-anchor="start">BIOS dispatcher</text>
+<text x="752" y="440" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#59636e" font-weight="400" text-anchor="start">0x8078c3e0 (BIOS 1.3.52)</text>
+<path d="M962,146 L980,146 L980,434 L964,434" fill="none" stroke="#57606a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arrow-57606a)"/>
+<text x="972" y="380" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" fill="#59636e" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" paint-order="stroke">other interrupts</text>
+<text x="40" y="410" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="start">A trap is a packet the PC writes over the program's code,</text>
+<text x="40" y="428" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="start">keeping the original; stepping plants temporary traps on</text>
+<text x="40" y="446" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="start">every way out of the packet at the pc (decoded with llvm-mc).</text>
+</svg>
