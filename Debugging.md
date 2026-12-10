@@ -319,7 +319,6 @@ sequenceDiagram
         frame #1: 0x80700048 bptest-g.elf`test_main at bptest.c:15:19
    (lldb) expression ticks
    (volatile long) $0 = 47529379
-   (lldb) detach
    ```
 
    Ctrl-C stops the running program about a tenth of a second later. After
