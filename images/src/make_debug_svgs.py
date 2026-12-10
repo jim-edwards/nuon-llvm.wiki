@@ -234,23 +234,23 @@ def cable():
 def stop():
     s = Svg(1000, 500, "How nuonstub stops and resumes a program on MPE3")
     s.header("Stopping a program without stopping the player",
-             "The stub shares MPE3 with the BIOS: it takes the exception interrupt, and the BIOS keeps "
+             "The stub shares MPE3 with the BIOS: it takes the level-1 interrupt vector, and the BIOS keeps "
              "running the controller port.")
 
-    s.box(40, 100, 220, 92, "Your program", ["runs on MPE3 until it", "reaches a trap packet"],
+    s.box(40, 100, 220, 92, "Your program", ["runs on MPE3 until it waits", "on a trap: bra .,nop"],
           fill=PAPER, stroke=VIOLET, tag="MPE3")
-    s.box(390, 100, 230, 92, "Exception interrupt", ["intsrc bit 0, a level-1", "interrupt"],
+    s.box(390, 100, 230, 92, "The next interrupt", ["video or timer (level 1); a", "fault: the exception interrupt"],
           fill=ORANGE_BG, stroke=ORANGE, tag="HARDWARE")
-    s.box(740, 100, 220, 92, "Stub vector", ["intvec1 = 0x80740000", "(two BIOS stores patched)"],
+    s.box(740, 100, 220, 92, "Stub vector", ["intvec1 = 0x80740000; is the", "pc on a trap? (BIOS patched)"],
           fill=GREEN_BG, stroke=GREEN, tag="NUONSTUB")
     s.line(262, 146, 386, 146, stroke=GREY, arrow="end")
-    label_on(s, 324, 138, "trap")
+    label_on(s, 324, 138, "waits")
     s.line(622, 146, 736, 146, stroke=GREY, arrow="end")
 
     s.box(740, 262, 220, 92, "Save the registers", ["r0-r31, cc, pc, rz and", "the control registers"],
           fill=GREEN_BG, stroke=GREEN)
     s.line(850, 194, 850, 258, stroke=GREEN, arrow="end")
-    label_on(s, 850, 230, "exception")
+    label_on(s, 850, 230, "stopped")
 
     s.box(390, 262, 230, 92, "nuonstub at base level", ["answers the PC over the", "HAL link; BIOS interrupts run"],
           fill=GREEN_BG, stroke=GREEN)
@@ -268,8 +268,8 @@ def stop():
     s.path("M962,146 L980,146 L980,434 L964,434", stroke=GREY, dash="5 4", arrow="end")
     label_on(s, 972, 380, "other interrupts", anchor="end")
 
-    s.text(40, 410, "A trap is a packet the PC writes over the program's code,", size=12.5, fill=MUTED)
-    s.text(40, 428, "keeping the original; stepping plants temporary traps on", size=12.5, fill=MUTED)
+    s.text(40, 410, "A trap is a branch to itself the PC writes over the program's", size=12.5, fill=MUTED)
+    s.text(40, 428, "code, keeping the original; stepping plants temporary traps on", size=12.5, fill=MUTED)
     s.text(40, 446, "every way out of the packet at the pc (decoded with llvm-mc).", size=12.5, fill=MUTED)
     s.save("debug-stop.svg")
 

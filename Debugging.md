@@ -259,27 +259,54 @@ sequenceDiagram
    `--sp` sets the stack pointer for code without a `crt0`:
 
    ```sh
-   python3 host/nuondbg.py --trap intsrc --llvm-mc $NUON_LLVM/bin/llvm-mc \
+   python3 host/nuondbg.py --llvm-mc $NUON_LLVM/bin/llvm-mc \
        serve --load prog.elf --sp 80720000 --listen 5555
    lldb prog.elf -o "gdb-remote 5555"
    ```
 
-5. Debug as usual:
+5. Debug as usual. A session on the N501 with a small test program
+   (`tick()` counts its calls):
 
    ```text
    (lldb) breakpoint set -n tick
+   Breakpoint 1: where = bptest-g.elf`tick at bptest.c:8:10, address = 0x80700000
    (lldb) continue
+   Process 1 resuming
+   Process 1 stopped
+   * thread #1, stop reason = breakpoint 1.1
+          frame #0: 0x80700000 bptest-g.elf`tick(x=589839) at bptest.c:8:10
+      6   	__attribute__((noinline)) long tick(long x)
+      7   	{
+   -> 8   	    ticks++;
+       	         ^
+      9   	    return x + 3;
    (lldb) bt
+   * thread #1, stop reason = breakpoint 1.1
+      * frame #0: 0x80700000 bptest-g.elf`tick(x=589839) at bptest.c:8:10
+        frame #1: 0x80700048 bptest-g.elf`test_main at bptest.c:15:19
    (lldb) register read pc rz r0
+     pc = 0x80700000  bptest-g.elf`tick at bptest.c:8:10
+     rz = 0x80700048  bptest-g.elf`test_main + 50 at bptest.c:15:17
+     r0 = 0x0009000f
    (lldb) thread step-inst
+   * thread #1, stop reason = instruction step into
+          frame #0: 0x80700006 bptest-g.elf`tick(x=589839) at bptest.c:8:10
+   (lldb) continue
+   * thread #1, stop reason = breakpoint 1.1
+          frame #0: 0x80700000 bptest-g.elf`tick(x=589842) at bptest.c:8:10
    (lldb) memory read -s4 -fx -c3 0x80700074
-   (lldb) detach
+   0x80700074: 0x00030007 0x00090012 0x00000000
+   (lldb) breakpoint delete -f
+   (lldb) kill
    ```
+
+   End with `kill`: it leaves the program stopped and the stub ready for
+   the next session. `detach` lets the program run on, and with no
+   breakpoints left nothing stops it again until the player is restarted.
 
 `nuondbg.py version`, `nuondbg.py regs` and `nuondbg.py read ADDR LEN`
 are quick checks without LLDB. The stub stays loaded while the player is
-on, so one load serves any number of LLDB sessions, as long as each ends
-with the program stopped (see [Limits](#limits)).
+on, so one load serves any number of LLDB sessions.
 
 ### How the stub works
 
@@ -294,7 +321,11 @@ with the program stopped (see [Limits](#limits)).
   handlers store the BIOS's vector back into `intvec1` after they run; the
   stub patches those two stores.
 - **Breakpoints** are trap packets the PC writes over the program's code,
-  keeping the original.
+  keeping the original. The trap is a branch to itself (`bra .,nop`): the
+  program waits on it, and at the next video or timer interrupt the stub's
+  vector sees the interrupted pc sitting on that branch and stops the
+  program there, exactly at the breakpoint, a few milliseconds later. The
+  interrupt itself goes on to the BIOS as soon as the stub runs.
 - **Stepping** decodes the packet at the pc with `llvm-mc` and plants
   temporary traps on every way out of it (both delay slots of a branch),
   then resumes and removes them at the stop.
@@ -314,9 +345,11 @@ What the N501 taught us on the way, which Nuance did not:
   file port conflict: `excepsrc` bit 4, and by default the MPE halts.
 - The `breakpoint` instruction kills MPE3 even with its `excephalten` bit
   (bit 2) clear, while a port conflict with its bit cleared reaches the
-  vector. The stub uses a store to `intsrc` as its trap instead.
+  vector.
 - A store to `intsrc` takes effect one packet late: the packet after it
-  runs before the interrupt is taken.
+  runs before the interrupt is taken. As a trap (`--trap intsrc`) it lets
+  the program's next packet run before the stop, which is why the stub's
+  trap is a branch to itself.
 - `push r0,cc,rzi1,rz` stores the four words in operand order.
 
 ## Limits
@@ -325,10 +358,11 @@ What the N501 taught us on the way, which Nuance did not:
 - **No break-in yet**: after `continue` the stub answers again only when the
   program reaches a breakpoint. After `detach` with no breakpoints left, the
   player has to be restarted for the next session.
-- **Breakpoints on 4-byte packets** let the program's next packet run
-  before the stop (the late `intsrc` store above), which also upsets
-  `step-inst`. Breakpoints on longer packets are exact. A trap that does
-  not depend on the store's timing is being tested.
+- **A program idling in `for (;;);`** stops there as if at a breakpoint: it
+  is the same branch to itself as the trap.
+- **2-byte packets**: the 4-byte trap covers the start of the next packet
+  too, so a jump straight to that next packet while the breakpoint is set
+  goes wrong.
 - **Delay slots**: no breakpoints in delay slots, and no stepping through
   `rti`.
 - Programs are loaded as ELF files. Small programs without a `crt0` are
@@ -344,6 +378,8 @@ What the N501 taught us on the way, which Nuance did not:
 | A load stops with "no answer from the monitor" | A byte was lost on the tty; linkboot is still running. Run the load again. |
 | The stub answers some commands but not others | A stray byte on the debug link port put the stub one byte out of step. Write a single zero byte to the `Nuon debug link` port; set up the udev rule above. |
 | The adapter's ports vanish and come back | It was reflashed or reset; put the ports in raw mode again (`stty raw -echo`). |
+| `nuondbg.py` says nuonstub 1 has no loop traps | An older stub is loaded: load the current one, or give `--trap intsrc`, whose stops come a packet late (see [How the stub works](#how-the-stub-works)). |
+| After `detach` the stub never answers | The program is running with no breakpoint to stop it. Restart the player; end sessions with `kill` instead. |
 
 ## Other players
 
