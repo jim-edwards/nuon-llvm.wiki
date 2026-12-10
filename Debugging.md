@@ -104,7 +104,8 @@ Breakpoint 2: where = hello.elf`main + 164 at hello.c:23:23, address = 0x8001126
 Three pieces work together:
 
 - **The nuonlink adapter**: an RP2040-Zero board on a cut controller cable,
-  running the `nuonlink` app of [joypad-os](https://github.com/joypad-ai/joypad-os).
+  running the `nuonlink` app of [joypad-os](https://github.com/joypad-ai/joypad-os)
+  (for now on the [`nuonlink` branch of a fork](https://github.com/jim-edwards/joypad-os/tree/nuonlink), on its way upstream).
   To the player it is a serial port (the BIOS's own `/dev/tty0` driver) and
   a gamepad. To the PC it is three USB serial ports: `Nuon tty0`,
   `Nuon bus log` and `Nuon debug link`.
@@ -117,8 +118,11 @@ Three pieces work together:
   routines to read and write registers of the adapter's, at about
   2.4 KB/s each way.
 
-> The player-side code (linkboot, nuonstub, `nuondbg.py`) and the adapter
-> firmware are not published yet. This page will link to them when they are.
+> The adapter firmware is on the [`nuonlink` branch](https://github.com/jim-edwards/joypad-os/tree/nuonlink) of a joypad-os
+> fork until it is merged upstream: the app is `src/apps/nuonlink`, the
+> device code `src/native/device/nuon/nuon_link_device.c`. The player-side
+> code (linkboot, nuonstub, `nuondbg.py`) is not published yet; this page
+> will link to it when it is.
 
 ### What you need
 
@@ -172,9 +176,13 @@ What the N501's controller port looks like from the adapter:
 ### Flashing the firmware
 
 ```sh
-cd joypad-os
+git clone -b nuonlink https://github.com/jim-edwards/joypad-os.git
+cd joypad-os && make init
 make nuonlink_rp2040zero        # or nuonlink_pico, nuonlink_kb2040
 ```
+
+It needs the Arm GNU toolchain (`arm-none-eabi-gcc`) and CMake, as
+joypad-os's other apps do.
 
 Hold the board's BOOT button while plugging it in (or send `ESC B` to the
 bus log port of a running adapter), then copy
