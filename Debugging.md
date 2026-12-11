@@ -47,8 +47,11 @@ the program and of the SDK libraries that were built with `-g`:
 nuon-cof2elf game.cof -o game.elf      # sources next to game.cof, or --source-dir DIR
 ```
 
-At a function's first line its arguments may not be in their registers
-yet (`mgcc` schedules the copies later); `next` once.
+`mgcc`'s information says where a variable is for its whole block: at a
+function's first line its arguments may not be in their registers yet
+(`mgcc` schedules the copies later; `next` once), and in optimized code a
+register variable shows the register's value even after `mgcc` reused it.
+Globals are always right.
 
 ## Debugging in Nuance
 
