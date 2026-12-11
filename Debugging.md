@@ -600,8 +600,6 @@ What the N501 taught us on the way, which Nuance did not:
 - **Break-in waits for the program's own code**: a program inside a long
   BIOS call stops when the call returns, and code running from MPE local
   memory is not stopped until it is back in main memory.
-- **A program idling in `for (;;);`** stops there as if at a breakpoint: it
-  is the same branch to itself as the trap.
 - **2-byte packets**: the 4-byte trap covers the start of the next packet
   too, so a jump straight to that next packet while the breakpoint is set
   goes wrong.
@@ -624,7 +622,6 @@ What the N501 taught us on the way, which Nuance did not:
 | `nuondbg.py` gets no answer | The monitor is not running (it shows the program's name once past the warning screen), or the debug link port is not the right one (`--port`). |
 | The stub answers some commands but not others | A stray byte on the debug link port (a modem probe) put it one byte out of step. Set up the udev rule; write a single zero byte to the debug link port to put it back in step. |
 | The adapter's ports vanish and come back | It was reflashed or reset; open the console again. |
-| The program stops at once after `continue`, with no breakpoint | It is idling in a branch to itself (see [Limits](#limits)). |
 
 ## Working on the stub
 
