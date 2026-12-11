@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="652" viewBox="0 0 1000 652" role="img" aria-label="A debugging session with the debug monitor disc">
+<title>A debugging session with the debug monitor disc</title>
+<defs><marker id="arrow-2563eb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker><marker id="arrow-7c3aed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker><marker id="arrow-c2410c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c2410c"/></marker></defs>
+<rect x="0.5" y="0.5" width="999" height="651" rx="12" fill="#ffffff" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="28" y="40" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="21" fill="#1f2328" font-weight="700" text-anchor="start">A debugging session on the player</text>
+<text x="28" y="63" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" fill="#59636e" font-weight="400" text-anchor="start">With a controller instead of the PC, A or START at the monitor runs the program without the debugger.</text>
+<rect x="80" y="82" width="180" height="32" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="170" y="103" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13.5" fill="#1f2328" font-weight="700" text-anchor="middle">PC</text>
+<path d="M170,114 L170,628" fill="none" stroke="#d1d9e0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"/>
+<rect x="410" y="82" width="180" height="32" rx="8" fill="#fef3c7" stroke="#c2410c" stroke-width="1.5"/>
+<text x="500" y="103" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13.5" fill="#1f2328" font-weight="700" text-anchor="middle">nuonlink adapter</text>
+<path d="M500,114 L500,628" fill="none" stroke="#d1d9e0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"/>
+<rect x="740" y="82" width="180" height="32" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="830" y="103" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13.5" fill="#1f2328" font-weight="700" text-anchor="middle">DVD-N501</text>
+<path d="M830,114 L830,628" fill="none" stroke="#d1d9e0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"/>
+<circle cx="24" cy="138" r="11" fill="#f6f8fa" stroke="#57606a" stroke-width="1.2"/>
+<text x="24" y="142" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11" fill="#1f2328" font-weight="700" text-anchor="middle">1</text>
+<rect x="822" y="128" width="24" height="20" rx="4" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1"/>
+<text x="814" y="142" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1f2328" font-weight="400" text-anchor="end">power on with the debug CD-R in</text>
+<circle cx="24" cy="182" r="11" fill="#f6f8fa" stroke="#57606a" stroke-width="1.2"/>
+<text x="24" y="186" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11" fill="#1f2328" font-weight="700" text-anchor="middle">2</text>
+<path d="M830,182 L508,182" fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-7c3aed)"/>
+<text x="665.0" y="176" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#1f2328" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">the BIOS finds a serial port and a gamepad</text>
+<text x="665.0" y="196" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10.5" fill="#59636e" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">enumeration</text>
+<circle cx="24" cy="226" r="11" fill="#f6f8fa" stroke="#57606a" stroke-width="1.2"/>
+<text x="24" y="230" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11" fill="#1f2328" font-weight="700" text-anchor="middle">3</text>
+<rect x="822" y="216" width="24" height="20" rx="4" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1"/>
+<text x="814" y="230" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1f2328" font-weight="400" text-anchor="end">“not certified” warning screen</text>
+<circle cx="24" cy="270" r="11" fill="#f6f8fa" stroke="#57606a" stroke-width="1.2"/>
+<text x="24" y="274" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11" fill="#1f2328" font-weight="700" text-anchor="middle">4</text>
+<path d="M170,270 L492,270" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-2563eb)"/>
+<text x="335.0" y="264" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#1f2328" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">ESC A in a terminal on the bus log port</text>
+<circle cx="24" cy="314" r="11" fill="#f6f8fa" stroke="#57606a" stroke-width="1.2"/>
+<text x="24" y="318" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11" fill="#1f2328" font-weight="700" text-anchor="middle">5</text>
+<path d="M500,314 L822,314" fill="none" stroke="#c2410c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-c2410c)"/>
+<text x="665.0" y="308" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#1f2328" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">the gamepad presses A</text>
+<circle cx="24" cy="358" r="11" fill="#f6f8fa" stroke="#57606a" stroke-width="1.2"/>
+<text x="24" y="362" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11" fill="#1f2328" font-weight="700" text-anchor="middle">6</text>
+<rect x="822" y="348" width="24" height="20" rx="4" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1"/>
+<text x="814" y="362" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1f2328" font-weight="400" text-anchor="end">the monitor shows the program and waits</text>
+<circle cx="24" cy="402" r="11" fill="#f6f8fa" stroke="#57606a" stroke-width="1.2"/>
+<text x="24" y="406" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11" fill="#1f2328" font-weight="700" text-anchor="middle">7</text>
+<path d="M170,402 L822,402" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-2563eb)"/>
+<text x="500.0" y="396" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#1f2328" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">nuondbg.py serve --disc</text>
+<text x="500.0" y="416" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10.5" fill="#59636e" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">HAL link</text>
+<circle cx="24" cy="446" r="11" fill="#f6f8fa" stroke="#57606a" stroke-width="1.2"/>
+<text x="24" y="450" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11" fill="#1f2328" font-weight="700" text-anchor="middle">8</text>
+<rect x="822" y="436" width="24" height="20" rx="4" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1"/>
+<text x="814" y="450" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1f2328" font-weight="400" text-anchor="end">the monitor loads the program, stopped at its entry</text>
+<circle cx="24" cy="490" r="11" fill="#f6f8fa" stroke="#57606a" stroke-width="1.2"/>
+<text x="24" y="494" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11" fill="#1f2328" font-weight="700" text-anchor="middle">9</text>
+<rect x="162" y="480" width="24" height="20" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1"/>
+<text x="194" y="494" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1f2328" font-weight="400" text-anchor="start">lldb prog.elf, then gdb-remote 5555</text>
+<circle cx="24" cy="534" r="11" fill="#f6f8fa" stroke="#57606a" stroke-width="1.2"/>
+<text x="24" y="538" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11" fill="#1f2328" font-weight="700" text-anchor="middle">10</text>
+<path d="M170,534 L822,534" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-2563eb)"/>
+<text x="500.0" y="528" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#1f2328" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">breakpoints, steps, reads, Ctrl-C</text>
+<text x="500.0" y="548" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10.5" fill="#59636e" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">HAL link</text>
+<circle cx="24" cy="578" r="11" fill="#f6f8fa" stroke="#57606a" stroke-width="1.2"/>
+<text x="24" y="582" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11" fill="#1f2328" font-weight="700" text-anchor="middle">11</text>
+<path d="M830,578 L178,578" fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-7c3aed)"/>
+<text x="500.0" y="572" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" fill="#1f2328" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">stops, registers, memory</text>
+<text x="500.0" y="592" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10.5" fill="#59636e" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">HAL link</text>
+</svg>

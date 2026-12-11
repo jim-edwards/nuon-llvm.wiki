@@ -128,9 +128,9 @@ def overview():
     s.text(744, 306, "DVD-N501", size=14.5, weight=700)
     s.text(744, 323, "MPE3", size=11, fill=VIOLET, weight=700, mono=True)
     inner = [("your program", "stopped and resumed by the stub", PAPER),
-             ("nuonstub", "0x80740000, owns intvec1", GREEN_BG),
+             ("nuonstub", "resident at 0x80740000", GREEN_BG),
              ("BIOS + HAL", "keep the controller port going", PAPER),
-             ("linkboot (CD-R)", "loads code over /dev/tty0", PAPER)]
+             ("debug monitor (CD-R)", "carries your program", PAPER)]
     for i, (t, sub, fill) in enumerate(inner):
         y = 332 + i * 46
         s.rect(744, y, 202, 40, fill, VIOLET if fill != GREEN_BG else GREEN, r=6, sw=1.2)
@@ -274,7 +274,51 @@ def stop():
     s.save("debug-stop.svg")
 
 
+def session():
+    lanes = [("PC", 170, BLUE, BLUE_BG), ("nuonlink adapter", 500, ORANGE, ORANGE_BG),
+             ("DVD-N501", 830, VIOLET, VIOLET_BG)]
+    steps = [
+        (2, 2, "power on with the debug CD-R in", None),
+        (2, 1, "the BIOS finds a serial port and a gamepad", "enumeration"),
+        (2, 2, "\u201cnot certified\u201d warning screen", None),
+        (0, 1, "ESC A in a terminal on the bus log port", None),
+        (1, 2, "the gamepad presses A", None),
+        (2, 2, "the monitor shows the program and waits", None),
+        (0, 2, "nuondbg.py serve --disc", "HAL link"),
+        (2, 2, "the monitor loads the program, stopped at its entry", None),
+        (0, 0, "lldb prog.elf, then gdb-remote 5555", None),
+        (0, 2, "breakpoints, steps, reads, Ctrl-C", "HAL link"),
+        (2, 0, "stops, registers, memory", "HAL link"),
+    ]
+    top, pitch = 128, 44
+    h = top + pitch * len(steps) + 40
+    s = Svg(1000, h, "A debugging session with the debug monitor disc")
+    s.header("A debugging session on the player",
+             "With a controller instead of the PC, A or START at the monitor runs the program without the debugger.")
+    for name, x, stroke, fill in lanes:
+        s.rect(x - 90, 82, 180, 32, fill, stroke, r=8)
+        s.text(x, 103, name, size=13.5, weight=700, anchor="middle")
+        s.line(x, 114, x, h - 24, stroke=LINE, sw=2, dash="4 4")
+    for i, (a, b, text, via) in enumerate(steps):
+        y = top + pitch * i + 14
+        xa, xb = lanes[a][1], lanes[b][1]
+        s.add(f'<circle cx="24" cy="{y - 4}" r="11" fill="{PANEL}" stroke="{GREY}" stroke-width="1.2"/>')
+        s.text(24, y, str(i + 1), size=11, weight=700, anchor="middle")
+        if a == b:
+            s.rect(xa - 8, y - 14, 8 + 16, 20, lanes[a][3], lanes[a][2], r=4, sw=1)
+            anchor, tx = ("start", xa + 24) if a < 2 else ("end", xa - 16)
+            s.text(tx, y, text, size=12.5, anchor=anchor)
+        else:
+            color = lanes[a][2]
+            s.line(xa, y - 4, xb + (-8 if xb > xa else 8), y - 4, stroke=color, sw=1.8, arrow="end")
+            label_on(s, (xa + xb) / 2, y - 10, text, color=INK, size=12)
+            if via:
+                label_on(s, (xa + xb) / 2, y + 10, via, color=MUTED, size=10.5)
+    s.save("debug-session.svg")
+
+
 if __name__ == "__main__":
     overview()
     cable()
     stop()
+    session()
