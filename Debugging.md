@@ -19,7 +19,7 @@ command line and from Visual Studio Code
 | What you need | Nuance | an RP2040 board, a controller cable, a CD-R per program |
 | Breakpoints by function, file and line | yes | yes |
 | Step, continue, backtrace, variables, memory | yes | yes (see [Limits](#limits)) |
-| All four MPEs | yes, as threads MPE0 to MPE3 | MPE3 only |
+| All four MPEs | yes, as threads MPE0 to MPE3 | MPE3, and the MPEs the program takes (nuonstub 18) |
 | Stop a running program (Ctrl-C) | yes | yes |
 | A crash stops in the debugger | yes (#154: `halt`, `breakpoint`, `excepsrc` errors) | yes (address errors, register file conflicts, `halt`) |
 | Watchpoints | yes (#154: writes) | no |
@@ -634,6 +634,37 @@ After `detach` the program runs on. Starting `nuondbg.py serve` again (no
 `--disc`: the program is already loaded) stops it wherever it is, and LLDB
 can connect again.
 
+**Code on other MPEs.** With nuonstub 18, an MPE the program has started
+with `_MPEAlloc` and `_MPERun` is a thread of its own. Here a test program
+runs a counting loop on MPE1, with a breakpoint at its subroutine in
+MPE1's instruction RAM:
+
+```
+(lldb) breakpoint set -a 0x20300410
+Breakpoint 2: address = 0x20300410
+(lldb) continue
+Process 1 resuming
+Process 1 stopped
+* thread #2, stop reason = breakpoint 2.1
+       frame #0: 0x20300410
+->  0x20300410: add    #1,r0
+(lldb) thread list
+Process 1 stopped
+  thread #1: tid = 0x0004, 0x800110f4 mpetest.elf`tick at mpetest.c:13:10
+* thread #2: tid = 0x0002, 0x20300410, stop reason = breakpoint 2.1
+(lldb) si
+* thread #2, stop reason = instruction step into
+       frame #0: 0x20300412
+(lldb) register read pc r0
+  pc = 0x20300412
+  r0 = 0x028fa2bf
+```
+
+Thread ids are the MPE number plus one (tid 4 is MPE3). `memory read` of a
+local address (`0x20000000` to `0x207FFFFF`) reads the selected thread's
+MPE. For symbols, add the ELF file the MPE's code was linked from with
+`target modules add`.
+
 **A newer build without a new disc.** `serve --disc --update newer.elf`
 loads the program from the disc, then compares each 1 KB block with the
 newer build and sends only the blocks that differ (about 17 KB a second), so
@@ -672,6 +703,17 @@ and `read ADDR LEN` (hex address).
   finds the program in its own code stops it there, about 0.1 s later. It
   never stops the program inside a BIOS call, whose locks the stub may
   need.
+- **Other MPEs** (nuonstub 18): the MPEs among 0 to 2 that the program
+  has allocated are threads too, thread n + 1 for MPE n. The stub reads
+  and writes them with the BIOS's `_MPEReadRegister` and
+  `_MPEWriteRegister`, a one-word DMA into the MPE's window on the main
+  bus, for both their local memory and their registers. A breakpoint at a
+  local address (`0x20000000` to `0x207FFFFF`) goes into each of those
+  MPEs as the `breakpoint` instruction, which halts that MPE alone. When
+  the program stops, its other MPEs are halted too, and continue runs them
+  all again. While such breakpoints are set, `nuondbg.py` stops the
+  program for a moment three times a second to see whether one was hit. A
+  step on an MPE's thread runs that MPE alone.
 - **Faults**: while the program runs, the stub clears the halt bits of the
   `halt` instruction and of the error exceptions (`excephalten`), so a
   fault raises the exception interrupt instead of halting MPE3. LLDB shows
@@ -690,6 +732,13 @@ What the N501 taught us on the way, which Nuance did not:
   runs before the interrupt is taken. That is why the stub's trap is a
   branch to itself.
 - MPE3 runs code from SDRAM, but the HAL's callbacks then misbehave.
+- An MPE's pipeline holds two packets that run when it goes again,
+  whatever is written to its pc registers. After a `breakpoint` the
+  breakpoint is one of them, so writing 2 (go) to `mpectl` only stops it
+  again. Writing `0x09800002`, as the BIOS's `_MPERun` does, empties the
+  pipeline and starts at `pcfetch`.
+- Never DMA from MPE3 into MPE3's own window (`0x21800000`): it locks the
+  bus until the player is switched off.
 
 ## Limits
 
@@ -715,18 +764,24 @@ What the N501 taught us on the way, which Nuance did not:
 
 ### On a player
 
-- **MPE3 only**, the MPE the BIOS and programs share.
+- **MPEs 0 to 2 only once the program allocates them**, and only with
+  nuonstub 18 (`nuondbg.py version`). MPE0 belongs to the BIOS on the N501.
+  A breakpoint hit on them is noticed within a third of a second, so MPE3
+  runs on a little after it.
 - **Memory**: the monitor takes the 64 KB at `0x80740000`. A program with
   its own heap limit (not the SDK C library's), or with more than 64 KB of
   stack, can run over it.
 - **Break-in waits for the program's own code**: a program inside a long
   BIOS call stops when the call returns, and code running from MPE local
   memory is not stopped until it is back in main memory.
-- **2-byte packets**: the 4-byte trap covers the start of the next packet
-  too, so a jump straight to that next packet while the breakpoint is set
-  goes wrong.
-- **Delay slots**: no breakpoints in delay slots, and no stepping through
-  `rti`.
+- **2-byte packets**: on MPE3 the 4-byte trap covers the start of the next
+  packet too, so a jump straight to that next packet while the breakpoint
+  is set goes wrong, and a breakpoint on that next packet is refused (LLDB
+  warns that it could not set it).
+- **Delay slots**: a breakpoint in a branch's delay slots stops at the
+  branch instead, before its slots run. No stepping through `rti`.
+- **More than 128 breakpoints** (32 before nuonstub 18): a branch to
+  itself in the program stops it too.
 - **Speed**: the HAL link moves about 17 KB a second each way with
   nuonstub 17 and adapter firmware from the `nuonlink-pr` branch
   (`nuondbg.py version` says "fast link"). Older firmware still works, at
