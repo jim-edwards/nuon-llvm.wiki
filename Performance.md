@@ -2,17 +2,17 @@
 
 How the code of nuon-llvm's clang compares with that of the VM Labs compiler in the last SDK, at each optimisation level: its speed in cycles of the NUON's MPE 3, and its size in bytes. The tests and the tools that run them are in the repository's [`perf/`](https://github.com/jim-edwards/nuon-llvm/tree/main/perf) directory; this page is generated from their results (`perf/nuon-perf.py report`).
 
-Results of 2026-12-10, nuon-llvm `1931e06`.
+Results of 2026-12-11, nuon-llvm `899658e-dirty`.
 
 ![clang over the SDK's mgcc, speed and code size by level](images/perf/levels.svg)
 
 | Level | Speed over the SDK | Code size over the SDK |
 | --- | --- | --- |
-| -O0 | 1.30× | 1.19× |
-| -O1 | 1.57× | 1.06× |
-| -O2 | 1.50× | 1.12× |
-| -O3 | 1.37× | 1.08× |
-| -Os | 1.49× | 1.15× |
+| -O0 | 1.34× | 1.23× |
+| -O1 | 1.59× | 1.07× |
+| -O2 | 1.51× | 1.13× |
+| -O3 | 1.38× | 1.08× |
+| -Os | 1.50× | 1.17× |
 
 Above 1×, clang's code is faster (the SDK's warm cycles over clang's) or smaller (the SDK's code bytes over clang's). Each figure is the geometric mean over the tests that both compilers build and run correctly at that level.
 
@@ -22,11 +22,52 @@ Code that runs from an MPE's local instruction memory (MPEs 1 and 2, which have 
 
 | Level | Code size over the SDK, `-mlocal` |
 | --- | --- |
-| -O0 | 1.30× |
-| -O1 | 1.13× |
-| -O2 | 1.19× |
-| -O3 | 1.15× |
-| -Os | 1.22× |
+| -O0 | 1.34× |
+| -O1 | 1.15× |
+| -O2 | 1.21× |
+| -O3 | 1.16× |
+| -Os | 1.24× |
+
+## Games
+
+Real programs, built from source that the NUON homebrew collection has, with a harness of ours in place of their platform code (`perf/games`): the same build by each compiler at each level, a fixed workload, checksums that every build must match.
+
+### Doom
+
+VM Labs' port of Doom (shareware doom1.wad) playing demo1 with -timedemo: start-up, then 199 frames.
+
+![doom by level](images/perf/game-doom.svg)
+
+| Level | SDK frames | clang frames | Frames | Start-up | SDK bytes | clang bytes | Size | Frames, by link order |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| -O0 | 1181.6M | 1020.7M | 1.16× | 1.09× | 393464 | 363184 | 1.08× | 1.05 1.12 1.15 1.36 1.11 1.37 1.11 1.03 |
+| -O1 | 553.9M | 446.5M | 1.24× | 1.02× | 206180 | 223098 | 0.92× | 1.25 1.27 1.33 1.02 1.11 1.33 1.38 1.30 |
+| -O2 | 522.8M | 486.3M | 1.08× | 1.04× | 193968 | 228956 | 0.85× | 1.12 1.42 0.99 1.14 1.03 0.89 1.39 0.81 |
+| -O3 | 503.8M | 477.4M | 1.06× | 1.06× | 215716 | 239676 | 0.90× | 1.09 1.03 1.17 0.98 0.83 1.09 0.95 1.41 |
+| -Os | 522.6M | 462.9M | 1.13× | 1.01× | 192324 | 198002 | 0.97× | 1.07 1.17 1.06 1.17 1.09 1.13 1.12 1.21 |
+
+clang's Doom is faster at every level. Its code is smaller at `-O0` and within 3% of the SDK's at `-Os`, but larger at `-O1` to `-O3`: there LLVM inlines functions that GCC 2.95 leaves as calls (a lower inlining limit shrinks Doom but makes the small tests bigger and slower). With `-mcache-line=64`, for programs that keep the BIOS's 64-byte instruction cache lines, Doom's code is about 4% smaller at `-O2` and `-Os`.
+
+A game's code is far larger than MPE 3's 4 KB direct-mapped instruction cache, so where each function lands matters: the same build runs up to a tenth faster or slower when its objects are linked in another order. Each build is linked in the makefile's order and in seven fixed shuffles of it, and its time is the mean (the last column has each order's ratio, the SDK's link order against clang's same order). Even so a ratio is only good to about 5%.
+
+![Where the cycles go, Doom](images/perf/game-cycles.svg)
+
+Most of a frame waits for the caches, the same for both compilers: the game walks far more data and code than the caches hold. clang issues fewer packets.
+
+### Code size of other games
+
+2D games, whose frames go to waiting for the display and to the SDK's libraries, which both builds share: the code their C compiles to, the SDK's bytes over clang's (above 1×, clang's is smaller).
+
+| Game | -O0 | -O1 | -O2 | -O3 | -Os |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| BOMB | 0.95× | 1.03× | 0.97× | 1.11× | 1.08× |
+| Breakout | 1.06× | 0.99× | 0.94× | 0.86× | 1.13× |
+| Chomp (SDK sample) | 1.16× | 0.91× | 0.90× | 0.88× | 0.98× |
+| Chomp 14E | 1.07× | 0.99× | 0.95× | 0.90× | SDK fails |
+| SameGame (SDK sample) | 0.90× | 1.07× | 1.05× | 1.05× | 1.05× |
+| Snake | 0.89× | 1.08× | 1.03× | 1.05× | 0.98× |
+
+SDK fails: the SDK's assembler rejects packets it formed itself (`mgcc -Os -mreopt`; see "Bugs in the original SDK" in the repository's README).
 
 ## How it is measured
 
@@ -63,27 +104,47 @@ Code that runs from an MPE's local instruction memory (MPEs 1 and 2, which have 
 | bits | -O2 | 371828 | 276468 | 1.34 | 608 | 396 | 1.54 |
 | bits | -O3 | 314812 | 276468 | 1.14 | 500 | 396 | 1.26 |
 | bits | -Os | 379320 | 310435 | 1.22 | 600 | 376 | 1.60 |
-| bitstream | -O0 | 1273653 | 1089492 | 1.17 | 1408 | 1336 | 1.05 |
+| bitstream | -O0 | 1273653 | 1033674 | 1.23 | 1408 | 1304 | 1.08 |
 | bitstream | -O1 | 434023 | 165875 | 2.62 | 676 | 818 | 0.83 |
 | bitstream | -O2 | 431304 | 164025 | 2.63 | 680 | 766 | 0.89 |
 | bitstream | -O3 | 295975 | 164025 | 1.80 | 1148 | 766 | 1.50 |
 | bitstream | -Os | 418561 | 186158 | 2.25 | 640 | 664 | 0.96 |
 | blend | -O0 | 662769 | 342071 | 1.94 | 2400 | 1572 | 1.53 |
-| blend | -O1 | 342965 | 178887 | 1.92 | 1016 | 848 | 1.20 |
-| blend | -O2 | 322784 | 176863 | 1.83 | 1036 | 848 | 1.22 |
-| blend | -O3 | 321348 | 176863 | 1.82 | 1012 | 848 | 1.19 |
-| blend | -Os | 324118 | 176863 | 1.83 | 996 | 848 | 1.17 |
-| cordic | -O0 | 363145 | 282789 | 1.28 | 1624 | 1198 | 1.36 |
-| cordic | -O1 | 110367 | 87789 | 1.26 | 596 | 426 | 1.40 |
-| cordic | -O2 | 102694 | 87789 | 1.17 | 608 | 426 | 1.43 |
-| cordic | -O3 | 98227 | 89633 | 1.10 | 492 | 426 | 1.15 |
-| cordic | -Os | 106120 | 84454 | 1.26 | 596 | 400 | 1.49 |
+| blend | -O1 | 342965 | 174366 | 1.97 | 1016 | 828 | 1.23 |
+| blend | -O2 | 322784 | 172342 | 1.87 | 1036 | 822 | 1.26 |
+| blend | -O3 | 321348 | 172342 | 1.86 | 1012 | 822 | 1.23 |
+| blend | -Os | 324118 | 172342 | 1.88 | 996 | 822 | 1.21 |
+| bomb | -O0 | | | not run | | | |
+| bomb | -O1 | | | not run | | | |
+| bomb | -O2 | | | not run | | | |
+| bomb | -O3 | | | not run | | | |
+| bomb | -Os | | | not run | | | |
+| breakout | -O0 | | | not run | | | |
+| breakout | -O1 | | | not run | | | |
+| breakout | -O2 | | | not run | | | |
+| breakout | -O3 | | | not run | | | |
+| breakout | -Os | | | not run | | | |
+| chomp | -O0 | | | not run | | | |
+| chomp | -O1 | | | not run | | | |
+| chomp | -O2 | | | not run | | | |
+| chomp | -O3 | | | not run | | | |
+| chomp | -Os | | | not run | | | |
+| chomp14e | -O0 | | | not run | | | |
+| chomp14e | -O1 | | | not run | | | |
+| chomp14e | -O2 | | | not run | | | |
+| chomp14e | -O3 | | | not run | | | |
+| chomp14e | -Os | | | not run | | | |
+| cordic | -O0 | 363145 | 281253 | 1.29 | 1624 | 1178 | 1.38 |
+| cordic | -O1 | 110367 | 87149 | 1.27 | 596 | 470 | 1.27 |
+| cordic | -O2 | 102694 | 87149 | 1.18 | 608 | 470 | 1.29 |
+| cordic | -O3 | 98227 | 88993 | 1.10 | 492 | 470 | 1.05 |
+| cordic | -Os | 106120 | 83814 | 1.27 | 596 | 384 | 1.55 |
 | crc32 | -O0 | 1020395 | 782923 | 1.30 | 1252 | 944 | 1.33 |
 | crc32 | -O1 | 388617 | 285065 | 1.36 | 492 | 294 | 1.67 |
 | crc32 | -O2 | 371986 | 285065 | 1.30 | 496 | 294 | 1.69 |
 | crc32 | -O3 | 373139 | 285065 | 1.31 | 380 | 294 | 1.29 |
 | crc32 | -Os | 371984 | 297299 | 1.25 | 468 | 298 | 1.57 |
-| dhry | -O0 | 898998 | 650636 | 1.38 | 2548 | 2030 | 1.26 |
+| dhry | -O0 | 898998 | 650861 | 1.38 | 2548 | 1998 | 1.28 |
 | dhry | -O1 | 257572 | 162871 | 1.58 | 1068 | 766 | 1.39 |
 | dhry | -O2 | 224010 | 168394 | 1.33 | 1088 | 748 | 1.45 |
 | dhry | -O3 | 205481 | 168794 | 1.22 | 992 | 748 | 1.33 |
@@ -93,41 +154,46 @@ Code that runs from an MPE's local instruction memory (MPEs 1 and 2, which have 
 | divide | -O2 | 1124852 | 195158 | 5.76 | 360 | 418 | 0.86 |
 | divide | -O3 | 1124852 | 195158 | 5.76 | 368 | 418 | 0.88 |
 | divide | -Os | 1124849 | 196056 | 5.74 | 364 | 408 | 0.89 |
+| doom | -O0 | | | not run | | | |
+| doom | -O1 | | | not run | | | |
+| doom | -O2 | | | not run | | | |
+| doom | -O3 | | | not run | | | |
+| doom | -Os | | | not run | | | |
 | fir | -O0 | 1434611 | 910989 | 1.57 | 1924 | 1394 | 1.38 |
 | fir | -O1 | 519905 | 294668 | 1.76 | 632 | 500 | 1.26 |
 | fir | -O2 | 347048 | 294668 | 1.18 | 620 | 500 | 1.24 |
 | fir | -O3 | 350279 | 294668 | 1.19 | 544 | 500 | 1.09 |
 | fir | -Os | 374420 | 294669 | 1.27 | 596 | 486 | 1.23 |
-| hash | -O0 | 1388589 | 1198437 | 1.16 | 2164 | 1942 | 1.11 |
-| hash | -O1 | 673068 | 545286 | 1.23 | 920 | 1390 | 0.66 |
+| hash | -O0 | 1388589 | 1124952 | 1.23 | 2164 | 1834 | 1.18 |
+| hash | -O1 | 673068 | 545285 | 1.23 | 920 | 1382 | 0.67 |
 | hash | -O2 | 653045 | 534205 | 1.22 | 960 | 1308 | 0.73 |
 | hash | -O3 | 614688 | 534205 | 1.15 | 832 | 1308 | 0.64 |
-| hash | -Os | 642347 | 532615 | 1.21 | 868 | 892 | 0.97 |
+| hash | -Os | 642347 | 532614 | 1.21 | 868 | 892 | 0.97 |
 | idct | -O0 | 349700 | 266774 | 1.31 | 3220 | 2016 | 1.60 |
 | idct | -O1 | 103728 | 81124 | 1.28 | 888 | 1276 | 0.70 |
 | idct | -O2 | 100398 | 81124 | 1.24 | 924 | 1276 | 0.72 |
 | idct | -O3 | 101951 | 81124 | 1.26 | 932 | 1276 | 0.73 |
-| idct | -Os | 105917 | 91655 | 1.16 | 916 | 874 | 1.05 |
-| int64 | -O0 | 163508 | 126699 | 1.29 | 1396 | 1910 | 0.73 |
-| int64 | -O1 | 73774 | 40298 | 1.83 | 500 | 426 | 1.17 |
-| int64 | -O2 | 76879 | 40298 | 1.91 | 536 | 426 | 1.26 |
-| int64 | -O3 | 68880 | 40374 | 1.71 | 576 | 442 | 1.30 |
-| int64 | -Os | 78386 | 41210 | 1.90 | 536 | 400 | 1.34 |
+| idct | -Os | 105917 | 90888 | 1.17 | 916 | 874 | 1.05 |
+| int64 | -O0 | 163508 | 94070 | 1.74 | 1396 | 1122 | 1.24 |
+| int64 | -O1 | 73774 | 32619 | 2.26 | 500 | 320 | 1.56 |
+| int64 | -O2 | 76879 | 32619 | 2.36 | 536 | 320 | 1.68 |
+| int64 | -O3 | 68880 | 32909 | 2.09 | 576 | 352 | 1.64 |
+| int64 | -Os | 78386 | 33526 | 2.34 | 536 | 320 | 1.68 |
 | interp | -O0 | 3175614 | 1840391 | 1.73 | 3752 | 2204 | 1.70 |
 | interp | -O1 | 1071296 | 1006286 | 1.06 | 952 | 782 | 1.22 |
 | interp | -O2 | 1173297 | 1006286 | 1.17 | 944 | 782 | 1.21 |
 | interp | -O3 | 1173297 | 1006284 | 1.17 | 916 | 792 | 1.16 |
 | interp | -Os | 1216649 | 1043490 | 1.17 | 916 | 762 | 1.20 |
-| lexer | -O0 | 275435 | 263059 | 1.05 | 2784 | 2798 | 0.99 |
+| lexer | -O0 | 275435 | 240180 | 1.15 | 2784 | 2538 | 1.10 |
 | lexer | -O1 | 94917 | 68298 | 1.39 | 1076 | 938 | 1.15 |
 | lexer | -O2 | 93308 | 66341 | 1.41 | 1088 | 858 | 1.27 |
 | lexer | -O3 | 81098 | 67163 | 1.21 | 1016 | 894 | 1.14 |
 | lexer | -Os | 91016 | 70345 | 1.29 | 1124 | 954 | 1.18 |
-| list | -O0 | 991647 | 1039222 | 0.95 | 1748 | 1720 | 1.02 |
-| list | -O1 | 582862 | 598532 | 0.97 | 632 | 652 | 0.97 |
-| list | -O2 | 574321 | 593942 | 0.97 | 616 | 658 | 0.94 |
-| list | -O3 | 584730 | 593942 | 0.98 | 656 | 664 | 0.99 |
-| list | -Os | 580300 | 595957 | 0.97 | 616 | 666 | 0.92 |
+| list | -O0 | 991647 | 977304 | 1.01 | 1748 | 1526 | 1.15 |
+| list | -O1 | 582862 | 585914 | 0.99 | 632 | 646 | 0.98 |
+| list | -O2 | 574321 | 585279 | 0.98 | 616 | 652 | 0.94 |
+| list | -O3 | 584730 | 587234 | 1.00 | 656 | 664 | 0.99 |
+| list | -Os | 580300 | 587294 | 0.99 | 616 | 664 | 0.93 |
 | matmul | -O0 | 1744700 | 1530549 | 1.14 | 1396 | 990 | 1.41 |
 | matmul | -O1 | 485819 | 347498 | 1.40 | 476 | 490 | 0.97 |
 | matmul | -O2 | 354077 | 347498 | 1.02 | 524 | 490 | 1.07 |
@@ -147,26 +213,36 @@ Code that runs from an MPE's local instruction memory (MPEs 1 and 2, which have 
 | raster | -O1 | 396531 | 372838 | 1.06 | 972 | 1182 | 0.82 |
 | raster | -O2 | 367371 | 372838 | 0.99 | 1024 | 1182 | 0.87 |
 | raster | -O3 | 355910 | 375630 | 0.95 | 1048 | 1228 | 0.85 |
-| raster | -Os | 383557 | 345467 | 1.11 | 996 | 1118 | 0.89 |
+| raster | -Os | 383557 | 345467 | 1.11 | 996 | 1106 | 0.90 |
 | recurse | -O0 | 3729721 | 3655067 | 1.02 | 1484 | 1506 | 0.99 |
 | recurse | -O1 | 1270273 | 866669 | 1.47 | 664 | 658 | 1.01 |
 | recurse | -O2 | 1177908 | 864722 | 1.36 | 644 | 674 | 0.96 |
 | recurse | -O3 | 1040071 | 832889 | 1.25 | 916 | 732 | 1.25 |
 | recurse | -Os | 1218864 | 818078 | 1.49 | 644 | 658 | 0.98 |
+| samegame | -O0 | | | not run | | | |
+| samegame | -O1 | | | not run | | | |
+| samegame | -O2 | | | not run | | | |
+| samegame | -O3 | | | not run | | | |
+| samegame | -Os | | | not run | | | |
 | sieve | -O0 | 4630482 | 3741812 | 1.24 | 948 | 634 | 1.50 |
 | sieve | -O1 | 2107327 | 1821204 | 1.16 | 356 | 328 | 1.09 |
 | sieve | -O2 | 2107391 | 2030890 | 1.04 | 380 | 370 | 1.03 |
 | sieve | -O3 | 2107409 | 2030890 | 1.04 | 400 | 370 | 1.08 |
 | sieve | -Os | 2107844 | 2079821 | 1.01 | 340 | 338 | 1.01 |
+| snake | -O0 | | | not run | | | |
+| snake | -O1 | | | not run | | | |
+| snake | -O2 | | | not run | | | |
+| snake | -O3 | | | not run | | | |
+| snake | -Os | | | not run | | | |
 | sort | -O0 | 1591984 | 1697585 | 0.94 | 2580 | 2528 | 1.02 |
 | sort | -O1 | 521790 | 381193 | 1.37 | 892 | 920 | 0.97 |
 | sort | -O2 | 446907 | 376591 | 1.19 | 928 | 934 | 0.99 |
 | sort | -O3 | 458596 | 376591 | 1.22 | 1300 | 934 | 1.39 |
 | sort | -Os | 424557 | 362725 | 1.17 | 924 | 844 | 1.09 |
-| strings | -O0 | 895067 | 623809 | 1.43 | 3444 | 3030 | 1.14 |
-| strings | -O1 | 401792 | 203354 | 1.98 | 1472 | 1400 | 1.05 |
-| strings | -O2 | 393570 | 200339 | 1.96 | 1436 | 1330 | 1.08 |
-| strings | -O3 | 392169 | 200339 | 1.96 | 1372 | 1330 | 1.03 |
+| strings | -O0 | 895067 | 603552 | 1.48 | 3444 | 2996 | 1.15 |
+| strings | -O1 | 401792 | 203352 | 1.98 | 1472 | 1400 | 1.05 |
+| strings | -O2 | 393570 | 200337 | 1.96 | 1436 | 1330 | 1.08 |
+| strings | -O3 | 392169 | 200337 | 1.96 | 1372 | 1330 | 1.03 |
 | strings | -Os | 397683 | 211911 | 1.88 | 1372 | 1298 | 1.06 |
 | structs | -O0 | 383494 | 400258 | 0.96 | 2412 | 2658 | 0.91 |
 | structs | -O1 | | | the SDK's result is wrong | | | |
@@ -188,9 +264,9 @@ Code that runs from an MPE's local instruction memory (MPEs 1 and 2, which have 
 | Build | packets issued | dead branch cycles | instruction cache | data cache |
 | --- | ---: | ---: | ---: | ---: |
 | SDK mgcc -O2 | 8066618 | 915214 | 837294 | 2975218 |
-| clang -O2 | 5491413 | 773980 | 229278 | 2761962 |
+| clang -O2 | 5481511 | 763442 | 229278 | 2760897 |
 | SDK mgcc -Os | 8514925 | 814152 | 659214 | 2997707 |
-| clang -Os | 5549119 | 856886 | 305598 | 2759284 |
+| clang -Os | 5537877 | 846916 | 305598 | 2758220 |
 
 ## Over the work
 
@@ -217,6 +293,7 @@ Each step is a commit of the compiler work, run on the same tests (the first is 
 | 12 | `307ccc7` | Compares dropped, loop branches filled from the loop top | 1.30 / 1.19 | 1.57 / 1.06 | 1.50 / 1.12 | 1.34 / 1.06 | 1.49 / 1.15 |
 | 13 | `1e98def` | `-mlocal`, code for an MPE's local memory | 1.30 / 1.19 | 1.57 / 1.06 | 1.50 / 1.12 | 1.34 / 1.06 | 1.49 / 1.15 |
 | 14 | `1931e06` | One full-unroll threshold for every level | 1.30 / 1.19 | 1.57 / 1.06 | 1.50 / 1.12 | 1.37 / 1.08 | 1.49 / 1.15 |
+| 15 | `48ed70f` | Fixed-point products in one mul; comparisons and 64-bit sums from the carry | 1.34 / 1.23 | 1.59 / 1.07 | 1.51 / 1.13 | 1.38 / 1.08 | 1.50 / 1.17 |
 
 ## Running the tests
 
