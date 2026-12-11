@@ -37,12 +37,18 @@ clang --target=nuon -g -o game.cof game.o
 clang --target=nuon -g -o game.elf game.o -Wl,--elf
 ```
 
-Programs built by the VM Labs compiler (`mgcc`) can be debugged at the
-instruction level: link their objects again with
-`clang --target=nuon ... -Wl,--elf` for an ELF file with their symbols.
-LLDB does not read `mgcc`'s own (stabs) debugging information, and the
-symbols of `mgcc` code are plain labels, not functions, so set breakpoints
-on them by address: `breakpoint set -a 0x80011080`.
+Programs built with the VM Labs SDK (`mgcc`, linked by `vmld`) need no
+relinking: `nuon-cof2elf` makes the ELF file from the linked COFF program,
+and turns `mgcc -g`'s COFF debugging information into DWARF. LLDB then has
+the functions, parameters and locals, types, globals and line numbers, of
+the program and of the SDK libraries that were built with `-g`:
+
+```sh
+nuon-cof2elf game.cof -o game.elf      # sources next to game.cof, or --source-dir DIR
+```
+
+At a function's first line its arguments may not be in their registers
+yet (`mgcc` schedules the copies later); `next` once.
 
 ## Debugging in Nuance
 
@@ -785,10 +791,12 @@ What the N501 taught us on the way, which Nuance did not:
   warns that it could not set it).
 - **Delay slots**: a breakpoint in a branch's delay slots stops at the
   branch instead, before its slots run.
-- **Interrupt handlers on MPE3** (code ending in `rti (rzi1)`, and probably
-  callbacks the BIOS runs from its interrupt): the stub finds its stops at
-  that interrupt level, so it cannot stop there, and the trap would spin
-  with interrupts held off. Untested; keep breakpoints out of them.
+- **Interrupt handlers on MPE3**: the stub finds its stops at that
+  interrupt level, so it cannot stop there, and the trap would spin with
+  interrupts held off. `nuondbg.py` refuses a breakpoint in code that
+  returns with `rti (rzi1)` (LLDB says it could not set it). Callbacks the
+  BIOS runs from its interrupt end with `rts` like any function, so keep
+  breakpoints out of those yourself.
 - **More than 128 breakpoints** (32 before nuonstub 18): a branch to
   itself in the program stops it too.
 - **Speed**: the HAL link moves about 17 KB a second each way with
