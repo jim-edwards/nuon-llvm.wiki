@@ -636,7 +636,7 @@ can connect again.
 
 **A newer build without a new disc.** `serve --disc --update newer.elf`
 loads the program from the disc, then compares each 1 KB block with the
-newer build and sends only the blocks that differ (about 1 KB a second), so
+newer build and sends only the blocks that differ (about 17 KB a second), so
 a small change does not need a new CD-R.
 
 **Quick checks** without LLDB: `python3 host/nuondbg.py version`, `regs`,
@@ -727,8 +727,10 @@ What the N501 taught us on the way, which Nuance did not:
   goes wrong.
 - **Delay slots**: no breakpoints in delay slots, and no stepping through
   `rti`.
-- **Speed**: the HAL link moves about 4 KB a second from the player and
-  1 KB a second to it.
+- **Speed**: the HAL link moves about 17 KB a second each way with
+  nuonstub 17 and adapter firmware from the `nuonlink-pr` branch
+  (`nuondbg.py version` says "fast link"). Older firmware still works, at
+  about 4 KB a second from the player and under 1 KB a second to it.
 
 ## Troubleshooting
 
