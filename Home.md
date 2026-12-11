@@ -13,6 +13,9 @@ for the SDK's tools that prepare programs for discs: `vmstrip`, `coffpack`,
 - [Compatibility](Compatibility): how the disassembler and assembler do on
   commercial NUON software, and the compiler and linker on the SDK's sample
   programs.
+- [Performance](Performance): the speed and size of the compiler's code
+  against the SDK's compiler at each optimisation level, test by test, and
+  how they changed over the compiler work.
 - [Building](Building): building the tools and running the tests.
 - [Debugging](Debugging): LLDB and Visual Studio Code on programs in
   Nuance, and on a real NUON player through a USB adapter in controller
@@ -21,7 +24,7 @@ for the SDK's tools that prepare programs for discs: `vmstrip`, `coffpack`,
   how it fits together, the facts about the hardware and the VM Labs tools it
   relies on, and what is not supported yet.
 - [Roadmap](https://github.com/jim-edwards/nuon-llvm/blob/main/docs/design.md#roadmap):
-  faster compiled code, open libraries.
+  open libraries, the GCC 2.95 C++ ABI, upstreaming.
 
 The design document lives in the repository so that it changes along with
 the code. The wiki holds pages like the compatibility results, which are
