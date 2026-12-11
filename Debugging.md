@@ -713,7 +713,9 @@ and `read ADDR LEN` (hex address).
   the program stops, its other MPEs are halted too, and continue runs them
   all again. While such breakpoints are set, `nuondbg.py` stops the
   program for a moment three times a second to see whether one was hit. A
-  step on an MPE's thread runs that MPE alone.
+  step on an MPE's thread runs that MPE alone, with the MPE's own single
+  step: one packet, a branch together with its delay slots, and `rti` to
+  where it returns.
 - **Faults**: while the program runs, the stub clears the halt bits of the
   `halt` instruction and of the error exceptions (`excephalten`), so a
   fault raises the exception interrupt instead of halting MPE3. LLDB shows
@@ -737,6 +739,9 @@ What the N501 taught us on the way, which Nuance did not:
   breakpoint is one of them, so writing 2 (go) to `mpectl` only stops it
   again. Writing `0x09800002`, as the BIOS's `_MPERun` does, empties the
   pipeline and starts at `pcfetch`.
+- The BIOS's `_MPEReadRegister` and `_MPEWriteRegister` move an aligned
+  pair of words, so a one-word write into an MPE's local memory also
+  writes a stale word next to it. The debugger writes whole pairs.
 - Never DMA from MPE3 into MPE3's own window (`0x21800000`): it locks the
   bus until the player is switched off.
 
@@ -779,7 +784,11 @@ What the N501 taught us on the way, which Nuance did not:
   is set goes wrong, and a breakpoint on that next packet is refused (LLDB
   warns that it could not set it).
 - **Delay slots**: a breakpoint in a branch's delay slots stops at the
-  branch instead, before its slots run. No stepping through `rti`.
+  branch instead, before its slots run.
+- **Interrupt handlers on MPE3** (code ending in `rti (rzi1)`, and probably
+  callbacks the BIOS runs from its interrupt): the stub finds its stops at
+  that interrupt level, so it cannot stop there, and the trap would spin
+  with interrupts held off. Untested; keep breakpoints out of them.
 - **More than 128 breakpoints** (32 before nuonstub 18): a branch to
   itself in the program stops it too.
 - **Speed**: the HAL link moves about 17 KB a second each way with
