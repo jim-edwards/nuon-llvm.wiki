@@ -1,8 +1,10 @@
 LLDB from nuon-llvm debugs NUON programs at source level: breakpoints by
 function or line, stepping, backtraces, variables, registers and memory. It
-talks the GDB remote protocol to one of two debug servers: Nuance's
-headless runner on the PC, or a debug stub on a real NUON player, reached
-through a small USB adapter in controller port 1.
+talks the GDB remote protocol to one of two debug servers: Nuance, the
+emulator, on the PC, or a debug stub on a real NUON player, reached
+through a small USB adapter in controller port 1. Both work from the
+command line and from Visual Studio Code
+([below](#visual-studio-code)).
 
 > **Note: debugging on a real player has been tested only on the Samsung
 > DVD-N501** (BIOS 1.3.52). The stub relies on addresses in that BIOS, so
@@ -13,13 +15,13 @@ through a small USB adapter in controller port 1.
 
 | | In Nuance | On a player (N501) |
 |---|---|---|
-| Debug server | `nuance-cli --gdb` | the debug monitor on the player, `nuondbg.py` on the PC |
+| Debug server | `nuance --gdb` (Linux), `Nuance.exe --gdb` (Windows), `nuance-cli --gdb` | the debug monitor on the player, `nuondbg.py` on the PC |
 | What you need | Nuance | an RP2040 board, a controller cable, a CD-R per program |
 | Breakpoints by function, file and line | yes | yes |
 | Step, continue, backtrace, variables, memory | yes | yes (see [Limits](#limits)) |
-| All four MPEs | yes, as threads | MPE3 only |
+| All four MPEs | yes, as threads MPE0 to MPE3 | MPE3 only |
 | Stop a running program (Ctrl-C) | yes | yes |
-| A crash stops in the debugger | yes | yes (address errors, register file conflicts, `halt`) |
+| A crash stops in the debugger | no (see [Limits](#limits)) | yes (address errors, register file conflicts, `halt`) |
 
 ## Building a program for debugging
 
@@ -41,52 +43,246 @@ on them by address: `breakpoint set -a 0x80011080`.
 
 ## Debugging in Nuance
 
-`nuance-cli --gdb PORT` runs the program, stops before its first
-instruction and waits for LLDB. The JIT is off while debugging, breakpoints
-are checked on every packet (the program's memory is never patched), and
-the four MPEs are LLDB's threads 1 to 4.
+Nuance has the debug server built in. Start it with `--gdb PORT`, in the
+Windows and Linux builds or in the headless runner:
 
-```sh
-nuance-cli --gdb 5555 game.cof &
-lldb game.elf -o "gdb-remote 5555"
+```text
+nuance --gdb 5555 game.cof          Linux
+Nuance.exe --gdb 5555 game.cof      Windows (--gdb goes before the file name)
+nuance-cli --gdb 5555 game.cof      headless, no window
 ```
+
+Nuance loads the program, stops before its first instruction and waits for
+a debugger on `127.0.0.1:5555`. The Windows build says so in its title bar,
+the Linux build on the terminal:
+
+![Nuance on Windows waiting for a debugger](images/nuance-windows-waiting.png)
+
+- A program loaded later (Load File, F2, drag and drop) waits for the
+  debugger the same way.
+- A debugger can also attach to a program that is already running, which
+  stops it.
+- The four MPEs are the debugger's threads 1 to 4, named MPE0 to MPE3, and
+  all of them stop together.
+- Breakpoints are kept by Nuance and checked before every packet, so the
+  program's memory is never patched: they work in ROM and in MPE local
+  memory too.
+- The JIT is off while a debugger is connected, so games run slower. It
+  comes back when the debugger leaves.
+- When the debugger detaches or quits, the program runs on, and a debugger
+  can attach again later. `kill` quits Nuance. One debugger at a time.
 
 The debug server is in
 [Nuance pull request #145](https://github.com/andkrau/NuanceResurrection/pull/145)
 until it is merged.
 
-A session on a small test program:
+### Example: Breakout
+
+The examples below debug Stephen Anderson's homebrew *Breakout*, built from
+its source release (`Breakout - Source Code.zip` in the NUON homebrew
+collections) with nuon-llvm. `$VMLABS` names the SDK, for its headers and
+libraries.
+
+```sh
+unzip "Breakout - Source Code.zip" && cd breakout
+sed -i 's#\\#/#g' data.s        # its .binclude paths have Windows backslashes
+
+clang --target=nuon -g -O0 -std=gnu89 -c breakout.c -o breakout.o
+clang --target=nuon -g -O0 -std=gnu89 -c wave.c -o wave.o
+clang --target=nuon -c data.s -o data.o
+
+LIBS="-lmml2d -lmutil -lsprite -lnise -lmltxt"
+clang --target=nuon -g -o breakout.cof breakout.o data.o wave.o $LIBS
+clang --target=nuon -g -o breakout.elf breakout.o data.o wave.o $LIBS -Wl,--elf
+
+nuance --gdb 5555 breakout.cof
+```
+
+`-std=gnu89` lets the 2002 code's implicit declarations through; what is
+left are warnings, one of them a real bug (`Credits()` writes
+`txt_pos[3]` of a three-element array). `-O0` keeps every variable where
+the debugger can see it; optimized code works too, with some variables
+"optimized out".
+
+### LLDB on the command line
+
+Attach with the ELF file:
+
+```sh
+lldb breakout.elf -o "gdb-remote 5555"
+```
+
+A session on Breakout (output shortened), attached while the menu was
+showing. Break when a ball is served, send it up at the bricks, then break when it hits one:
 
 ```text
-(lldb) breakpoint set -n square
-Breakpoint 1: where = hello.elf`square + 22 at hello.c:7:11, address = 0x80011096
-(lldb) continue
-Process 1 resuming
+(lldb) gdb-remote 5555
 Process 1 stopped
-* thread #1, stop reason = breakpoint 1.1
-       frame #0: 0x80011096 hello.elf`square(v=1) at hello.c:7:11
-   5   	int square(int v)
-   6   	{
--> 7   	  int r = v * v;
-    	          ^
-   8   	  return r;
-   9   	}
+* thread #1, name = 'MPE3', stop reason = signal SIGINT
+       frame #0: 0x80014154 breakout.elf`VideoSync at breakout.c:1229:5
+-> 1229	    while (ret == 0) {
+(lldb) breakpoint set -n ball_serve
+Breakpoint 1: where = breakout.elf`ball_serve + 26 at breakout.c:298:6, address = 0x80012860
+(lldb) continue
+         (Start Game in Nuance, then press A to serve)
+* thread #1, name = 'MPE3', stop reason = breakpoint 1.1
+       frame #0: 0x80012860 breakout.elf`ball_serve(a=0) at breakout.c:298:6
+-> 298 		if (level >= 1 && level <=3) xdif = 0;
 (lldb) bt
-* thread #1, stop reason = breakpoint 1.1
-   * frame #0: 0x80011096 hello.elf`square(v=1) at hello.c:7:11
-     frame #1: 0x80011138 hello.elf`sum_points(p=0x8075ffd4, n=3) at hello.c:15:14
-     frame #2: 0x8001125a hello.elf`main at hello.c:22:11
-(lldb) up
-frame #1: 0x80011138 hello.elf`sum_points(p=0x8075ffd4, n=3) at hello.c:15:14
--> 15  	    total += square(p[i].x) + square(p[i].y);
-(lldb) frame variable
-(point *) p = 0x8075ffd4
-(int) n = 3
-(int) total = 0
-(int) i = 0
-(lldb) p pts[1].y * 10
-(int) 40
+* thread #1, name = 'MPE3', stop reason = breakpoint 1.1
+   * frame #0: 0x80012860 breakout.elf`ball_serve(a=0) at breakout.c:298:6
+     frame #1: 0x8001186a breakout.elf`main at breakout.c:171:5
+(lldb) finish
+* thread #1, name = 'MPE3', stop reason = step out
+       frame #0: 0x8001186a breakout.elf`main at breakout.c:172:4
+(lldb) p theball[0]
+(BALL) {
+  BallSpr = 0x800b5f28
+  Ball = (img = 0x40115a00, dmaflags = 518208, width = 60, height = 60)
+  xpos = 119
+  ypos = 56
+  dx = 2
+  dy = 2
+  active = 1
+  collision = 0
+}
+(lldb) p theball[0].dy = -2
+(int) -2
+(lldb) breakpoint set -n remove_brick
+Breakpoint 2: where = breakout.elf`remove_brick + 70 at breakout.c:323:26, address = 0x800142e0
+(lldb) continue
+* thread #1, name = 'MPE3', stop reason = breakpoint 2.1
+       frame #0: 0x800142e0 breakout.elf`remove_brick(brk=5, value=3, a=0) at breakout.c:323:26
+   322 	void remove_brick (int brk, int value, int a){
+-> 323 		SPRRemoveSprite (bricks[brk].BrickSpr);
+   324 		bricks[brk].visible = 0;
+(lldb) bt
+* thread #1, name = 'MPE3', stop reason = breakpoint 2.1
+   * frame #0: 0x800142e0 breakout.elf`remove_brick(brk=5, value=3, a=0) at breakout.c:323:26
+     frame #1: 0x800155f0 breakout.elf`check_bricks at breakout.c:505:8
+     frame #2: 0x80012d40 breakout.elf`move_ball at breakout.c:562:4
+     frame #3: 0x800118a8 breakout.elf`main at breakout.c:176:4
+(lldb) p bricks[brk]
+(BRICK) {
+  BrickSpr = 0x800b6108
+  x = 154
+  y = 50
+  visible = 1
+}
+(lldb) next
+-> 324 		bricks[brk].visible = 0;
+(lldb) thread list
+* thread #1: tid = 0x0004, 0x80014314 breakout.elf`remove_brick(brk=5, value=3, a=0) at breakout.c:324:9, name = 'MPE3', stop reason = step over
+  thread #2: tid = 0x0001, 0x20301e42, name = 'MPE0'
+  thread #3: tid = 0x0002, 0x2030010e, name = 'MPE1'
+  thread #4: tid = 0x0003, 0x20300106, name = 'MPE2'
+(lldb) breakpoint delete --force
+(lldb) detach
 ```
+
+MPE0 to MPE2 are running the sprite library's renderer from their local
+memory (`0x2030xxxx`), so they have no source lines. Useful commands:
+
+| Command | Does |
+|---|---|
+| `b remove_brick`, `b breakout.c:323` | breakpoint on a function, or a line |
+| `c`, Ctrl-C | continue; stop the running program |
+| `n`, `s`, `finish`, `si` | step over, into, out of; one packet |
+| `bt`, `up`, `down`, `frame variable` | the call stack and the frame's variables |
+| `p expr`, `p var = value` | evaluate C, or change a variable |
+| `register read`, `memory read -c 64 addr` | registers (all MPE registers, `register read -a`) and memory |
+| `disassemble -f`, `disassemble -s addr` | the code as packets |
+| `thread list`, `thread select 2` | the MPEs; look at another one |
+| `detach`, `kill` | leave the program running; quit Nuance |
+
+### Visual Studio Code
+
+The [LLDB DAP](https://marketplace.visualstudio.com/items?itemName=llvm-vs-code-extensions.lldb-dap)
+extension debugs in VS Code with LLDB's debug adapter, `lldb-dap`, which
+comes with nuon-llvm.
+
+1. Install the **LLDB DAP** extension (`llvm-vs-code-extensions.lldb-dap`).
+2. In the VS Code settings, set **Lldb-dap: Executable-path**
+   (`lldb-dap.executable-path`) to nuon-llvm's `bin/lldb-dap`
+   (`bin\lldb-dap.exe` on Windows).
+3. Add an attach configuration to the project's `.vscode/launch.json`:
+
+   ```json
+   {
+     "version": "0.2.0",
+     "configurations": [
+       {
+         "name": "Nuance",
+         "type": "lldb-dap",
+         "request": "attach",
+         "program": "${workspaceFolder}/breakout.elf",
+         "gdb-remote-port": 5555
+       }
+     ]
+   }
+   ```
+
+4. Start Nuance with `--gdb 5555` and the program, then start debugging
+   (F5).
+
+The extension lets the program run once it has attached, so set the
+breakpoints you want first (one on `main` stops it at the start). From
+there it is the usual VS Code debugger:
+
+**Breakpoints** are set in the margin (F9). When one is hit, the line is
+highlighted and the Variables pane shows the function's locals. Nuance's
+window shows the frame as it was when the program stopped.
+
+![VS Code stopped at a breakpoint in Breakout's ball_serve, with Nuance beside it](images/vscode-breakpoint.png)
+
+**Stepping**: F10 steps over a line, F11 into a call, Shift+F11 out of the
+function. The **Debug Console** evaluates C expressions in the current
+frame: `theball[a]` prints the struct, and `theball[a].dy = -2` changes it
+(here, sending the ball up at the bricks).
+
+**Call stack**: each MPE is a thread. When a breakpoint in `remove_brick`
+is hit, MPE3 shows the whole chain `remove_brick` ← `check_bricks` ←
+`move_ball` ← `main`; the other MPEs are paused with it. Click a frame to
+see its source and variables.
+
+![The call stack of MPE3 at a breakpoint in remove_brick, with its arguments](images/vscode-call-stack.png)
+
+**Watch** expressions are evaluated at every stop. Here `score` and
+`numbricks` after the ball took out two bricks; stepping over a call in
+`check_bricks` stopped again at the `remove_brick` breakpoint for the second
+brick, and Breakout's own score line agrees:
+
+![Watch expressions for score and numbricks while stepping through remove_brick](images/vscode-watch.png)
+
+**Disassembly and registers**: *Open Disassembly View* (the command
+palette, or right-click in the editor) shows the packets with the source
+lines between them, and steps one packet at a time while it has the focus.
+The Variables pane has the MPE's registers under **Registers**: `general`
+(r0 to r31, pc, cc, rz and the rest) and `control` (mpectl, intsrc and the
+other control registers).
+
+![The disassembly view: NUON packets with the C source lines between them](images/vscode-disassembly.png)
+
+**Pause** (F6) stops the program wherever it is. In library code without
+debug information, such as the sprite library's `_SPRWait` here, VS Code
+shows the disassembly, with `main` below it on the stack:
+
+![Paused inside _SPRWait, called from main](images/vscode-pause.png)
+
+**Stop** (Shift+F5) detaches: the game runs on, and F5 attaches again.
+
+### Nuance on another machine
+
+The debug server only listens on `127.0.0.1`. To debug Nuance running on
+another machine (or in a virtual machine), forward the port over SSH and
+attach to the local end:
+
+```sh
+ssh -N -L 5555:127.0.0.1:5555 user@other-machine
+```
+
+This is how LLDB on a Linux PC debugged the Windows build in a VM, with the
+same commands as above.
 
 ## Debugging on a NUON player
 
@@ -384,6 +580,19 @@ What the N501 taught us on the way, which Nuance did not:
 
 ## Limits
 
+### In Nuance
+
+- **No watchpoints**: LLDB's `watchpoint set` fails ("Watchpoint creation
+  failed").
+- **A crash does not stop the debugger**: an exception halts the MPE as on
+  the hardware, but the debugger is not told; stop with Ctrl-C to look at
+  it.
+- **Speed**: the JIT is off while a debugger is connected.
+- **Stepping is by packet**: `si` and the disassembly view step one
+  packet, which may hold several instructions.
+
+### On a player
+
 - **MPE3 only**, the MPE the BIOS and programs share.
 - **Memory**: the monitor takes the 64 KB at `0x80740000`. A program with
   its own heap limit (not the SDK C library's), or with more than 64 KB of
@@ -405,6 +614,11 @@ What the N501 taught us on the way, which Nuance did not:
 
 | Symptom | Cause and fix |
 |---|---|
+| `gdb-remote 5555` says the connection was refused | Nuance is not running with `--gdb 5555`, or another program has the port (Nuance says "cannot listen on port"). On Windows, `--gdb PORT` has to come before the file name. |
+| A second debugger is disconnected at once | Nuance serves one debugger at a time: detach the first. |
+| VS Code does not start the debug session | Set `lldb-dap.executable-path` to nuon-llvm's `lldb-dap`; another LLDB's `lldb-dap` does not know the NUON. |
+| Breakpoints stay grey (unverified), or stop on the wrong line | The ELF file is not the one the COFF file was linked with: link both from the same objects. |
+| Variables show as "optimized out" | The code was built with optimization: build with `-O0` while debugging. |
 | The player stays at the warning screen and `ESC p` shows DATA high 0% of the time | The BIOS lost track of the adapter part way through: after an `ESC i`, or with old firmware that took a pause of the bus clock for the player switching off. Power cycle the player; update the firmware. |
 | `ESC A` does nothing at the warning screen | The BIOS did not find the gamepad: check `ESC p`, and that the adapter is in port 1. |
 | `nuondbg.py` gets no answer | The monitor is not running (it shows the program's name once past the warning screen), or the debug link port is not the right one (`--port`). |
