@@ -420,7 +420,7 @@ Three pieces work together:
 > stub) and the PC tools (`nuondbg.py`, `mkdebugdisc.py`) are in nuon-llvm's
 > [`debugger`](https://github.com/jim-edwards/nuon-llvm/tree/main/debugger)
 > directory; the commands below run from there. The adapter firmware is on
-> the [`nuonlink` branch](https://github.com/jim-edwards/joypad-os/tree/nuonlink)
+> the [`nuonlink-pr` branch](https://github.com/jim-edwards/joypad-os/tree/nuonlink-pr)
 > of a joypad-os fork until it is merged upstream.
 
 ### What you need
@@ -480,7 +480,7 @@ capacitors are needed.
 ### Flashing the firmware
 
 ```sh
-git clone -b nuonlink https://github.com/jim-edwards/joypad-os.git
+git clone -b nuonlink-pr https://github.com/jim-edwards/joypad-os.git
 cd joypad-os && make init
 make nuonlink_rp2040zero        # or nuonlink_pico, nuonlink_kb2040
 ```
