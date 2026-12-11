@@ -109,9 +109,13 @@ Three pieces work together:
   To the player it is a serial port (the BIOS's own `/dev/tty0` driver) and
   a gamepad. To the PC it is three USB serial ports: `Nuon tty0`,
   `Nuon bus log` and `Nuon debug link`.
-- **linkboot**: a boot monitor on a CD-R that stays in the drive. It loads
-  code sent from the PC over `/dev/tty0` and runs it, so the stub, and every
-  new version of it, loads over the cable instead of from a new disc.
+- **The debug monitor disc**: a CD-R made for the program, carrying it and
+  its data files. The monitor shows the program's name and waits: **A or
+  START** on a controller runs the program as it is, and the PC connecting
+  starts the debugger, with the program loaded and stopped at its entry
+  point (see [The debug monitor disc](#the-debug-monitor-disc)).
+- **linkboot**, for working on the stub itself: a boot monitor on a CD-R
+  that loads code sent from the PC over `/dev/tty0` and runs it.
 - **nuonstub and nuondbg.py**: the debug stub runs on MPE3 next to the
   BIOS, and `nuondbg.py` on the PC is the GDB server LLDB connects to. They
   talk over the *HAL link*: the stub calls the BIOS's own controller port
@@ -209,6 +213,57 @@ commands for the adapter go to the bus log port as ESC and a key:
 | `ESC B` | reboots the board into its USB bootloader, for flashing |
 | `ESC i` | changes the adapter's identity. **Never while the player is on**: the BIOS stops part way through enumerating it, and the player needs a power cycle. |
 
+### The debug monitor disc
+
+Build the monitor once, then a disc for each program (its COFF file as
+linked, or the `NUON.CD` it came in; `--data` copies the files that go
+next to `NUON.CD` on the program's own disc):
+
+```sh
+make -C disc PROG=nuonmon
+python3 host/mkdebugdisc.py prog.cof --data path/to/the/program/disc --iso debug.iso
+```
+
+Burn `debug.iso` at **8x** and boot it; get past the warning screen with
+`ESC A` (or a controller). To debug, link the program a second time as ELF
+for LLDB (`-Wl,--elf`, same layout), then:
+
+```sh
+python3 host/nuondbg.py --llvm-mc $NUON_LLVM/bin/llvm-mc serve --disc
+lldb prog.elf -o "gdb-remote 5555"
+```
+
+The monitor loads the program from its copy in half a second.
+`serve --disc --update newer.elf` sends only the 1 KB blocks of a newer
+build that differ, so a small change does not need a new disc. A session
+on the N501 with the mml2d `life` sample built by clang with `-g`:
+
+```text
+(lldb) breakpoint set -f life.c -l 262
+Breakpoint 2: where = life.elf`main + 1242 at life.c:262:12, address = 0x80011a80
+(lldb) continue
+Process 1 resuming
+Process 1 stopped
+* thread #1, stop reason = breakpoint 2.1
+       frame #0: 0x80011a80 life.elf`main at life.c:262:12
+   259 			births = deaths = 0;
+   260 			initGrid( X );
+   261 			m2dFillColr( &gc, &screen, NULL, kGray );
+-> 262 			object = rand( )%3;
+    			         ^
+   263 			while( births - deaths > 400 )
+(lldb) frame variable births deaths
+(int) births = 1197
+(int) deaths = 0
+(lldb) detach
+Process 1 detached
+```
+
+The monitor lives in the 64 KB under the C stack (`0x80740000`): it lowers
+the program's heap limit (the SDK C library's `__heap_max`) to stay clear
+of it. A program with its own heap limit, or more than 64 KB of stack,
+can still reach it. Sections for MPE local memory are not supported yet.
+
 ### Burning linkboot
 
 ```sh
@@ -217,7 +272,8 @@ make -C disc iso        # build/linkboot.iso, padded for the N501
 ```
 
 Burn `build/linkboot.iso` at **8x**. The N501 boots it as an uncertified
-disc, with the usual warning screen.
+disc, with the usual warning screen. linkboot is for loading code by hand
+(the stub itself, while working on it); the session below uses it.
 
 ### A debugging session
 
