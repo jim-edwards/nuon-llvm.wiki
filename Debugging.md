@@ -303,12 +303,12 @@ Three pieces work together:
   own controller port routines to read and write registers of the
   adapter's.
 
-> **Where the code is.** The adapter firmware is on the
-> [`nuonlink` branch](https://github.com/jim-edwards/joypad-os/tree/nuonlink)
-> of a joypad-os fork until it is merged upstream. The player-side code
-> (the debug monitor and stub, `nuondbg.py`, `mkdebugdisc.py`) is in the
-> nuon-link repository, which is not published yet; this page will link to
-> it when it is. The commands below run from its top directory.
+> **Where the code is.** The player-side code (the debug monitor and
+> stub) and the PC tools (`nuondbg.py`, `mkdebugdisc.py`) are in nuon-llvm's
+> [`debugger`](https://github.com/jim-edwards/nuon-llvm/tree/main/debugger)
+> directory; the commands below run from there. The adapter firmware is on
+> the [`nuonlink` branch](https://github.com/jim-edwards/joypad-os/tree/nuonlink)
+> of a joypad-os fork until it is merged upstream.
 
 ### What you need
 
@@ -631,7 +631,8 @@ What the N501 taught us on the way, which Nuance did not:
 The stub can also be loaded by hand, for trying new versions of it without
 a new disc: the `linkboot` disc (`make -C disc iso`) is a boot monitor that
 loads code sent over `/dev/tty0` and runs it, and `host/linkboot.py` sends
-it. See `docs/debugger.md` in nuon-link.
+it. See
+[`debugger/docs/debugger.md`](https://github.com/jim-edwards/nuon-llvm/blob/main/debugger/docs/debugger.md).
 
 ## Other players
 
