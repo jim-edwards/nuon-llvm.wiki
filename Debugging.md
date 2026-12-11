@@ -248,8 +248,8 @@ Burn `debug.iso` with any burning program at **8x**, for example
 `cdrecord -v speed=8 -dao debug.iso`. The image has about 400 MB of filler
 around `NUON.CD`: without it the N501 ejected the disc.
 
-The monitor carries up to 5 MB of program. Programs that load sections
-into MPE local memory are not supported yet.
+The monitor carries up to 5 MB of program. It loads the COFF file as the
+BIOS does, sections for MPE local memory included.
 
 ### A debugging session
 
@@ -387,8 +387,7 @@ What the N501 taught us on the way, which Nuance did not:
 - **MPE3 only**, the MPE the BIOS and programs share.
 - **Memory**: the monitor takes the 64 KB at `0x80740000`. A program with
   its own heap limit (not the SDK C library's), or with more than 64 KB of
-  stack, can run over it. Sections for MPE local memory are not supported
-  yet.
+  stack, can run over it.
 - **Break-in waits for the program's own code**: a program inside a long
   BIOS call stops when the call returns, and code running from MPE local
   memory is not stopped until it is back in main memory.
