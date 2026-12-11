@@ -15,13 +15,16 @@ command line and from Visual Studio Code
 
 | | In Nuance | On a player (N501) |
 |---|---|---|
-| Debug server | `nuance --gdb` (Linux), `Nuance.exe --gdb` (Windows), `nuance-cli --gdb` | the debug monitor on the player, `nuondbg.py` on the PC |
+| Debug server | `nuance --gdb` (Linux), `Nuance.exe --gdb` (Windows), `nuance-cli --gdb`, the libretro core (#154) | the debug monitor on the player, `nuondbg.py` on the PC |
 | What you need | Nuance | an RP2040 board, a controller cable, a CD-R per program |
 | Breakpoints by function, file and line | yes | yes |
 | Step, continue, backtrace, variables, memory | yes | yes (see [Limits](#limits)) |
 | All four MPEs | yes, as threads MPE0 to MPE3 | MPE3 only |
 | Stop a running program (Ctrl-C) | yes | yes |
-| A crash stops in the debugger | no (see [Limits](#limits)) | yes (address errors, register file conflicts, `halt`) |
+| A crash stops in the debugger | yes (#154: `halt`, `breakpoint`, `excepsrc` errors) | yes (address errors, register file conflicts, `halt`) |
+| Watchpoints | yes (#154: writes) | no |
+| Stop at BIOS calls, interrupts, comm bus packets, DMA, video fields | yes (#154) | no |
+| The program's `kprintf` output in the debugger | yes (#154) | no |
 
 ## Building a program for debugging
 
@@ -44,7 +47,9 @@ on them by address: `breakpoint set -a 0x80011080`.
 ## Debugging in Nuance
 
 Nuance has the debug server built in. Start it with `--gdb PORT`, in the
-Windows and Linux builds or in the headless runner:
+Windows and Linux builds or in the headless runner (or, in the libretro
+core, with the core option *GDB debug server*; see
+[More than breakpoints](#more-than-breakpoints)):
 
 ```text
 nuance --gdb 5555 game.cof          Linux
@@ -271,9 +276,114 @@ shows the disassembly, with `main` below it on the stack:
 
 **Stop** (Shift+F5) detaches: the game runs on, and F5 attaches again.
 
+### More than breakpoints
+
+[Nuance pull request #154](https://github.com/andkrau/NuanceResurrection/pull/154),
+which builds on #145, makes the program stop for more than breakpoints and
+steps, sends its `kprintf` output to the debugger, and adds monitor
+commands for what a debugger cannot do by itself. The libretro core gets
+the debug server too, as the core option *GDB debug server*.
+
+#### Crashes
+
+An exception that an MPE raises stops the program, with what it was as the
+stop reason: MPE3's `halt`, a `breakpoint` instruction on any MPE, or an
+error bit in `excepsrc`. The signals are the stub's on a real player
+(SIGABRT for `halt`, SIGTRAP, SIGILL, SIGSEGV). MPE0 to MPE2 end their work
+with `halt`, so their halts do not count. When every MPE has halted, the
+program has ended and the debugger says so.
+
+```text
+* thread #1, name = 'MPE3', stop reason = halt (excepsrc 0x1)
+    frame #0: 0x80011200 feat.elf`main at feat.c:27:3
+(lldb) c
+Process 1 exited with status = 0 (0x00000000)
+```
+
+#### Watchpoints
+
+`watchpoint set variable score` in LLDB (in VS Code's Debug Console, with
+a backquote in front) stops the program after the packet that changed the
+value, on the MPE that ran it. Here the watchpoint on Breakout's `score`
+stops in `remove_brick`, right after the line that added a brick's points;
+the call stack shows how it got there, the Debug Console the old and new
+values:
+
+![A watchpoint on score stops in remove_brick after the score changed](images/vscode-watchpoint.png)
+
+Watchpoints are for writes, and a write that leaves the value as it was
+does not stop.
+
+#### Event breakpoints
+
+Monitor commands set breakpoints on things that happen in the hardware:
+
+| Command | Stops |
+|---|---|
+| `break bios [NAME...]` | at every BIOS call, or at these (`MemAlloc`, `VidSync`, ...), before the call runs: the arguments are still in `r0` to `r5`, the caller in `rz` |
+| `break interrupt [NAME...]` | when an MPE takes an interrupt (`commrecv`, `audio`, `systimer1`, ...) |
+| `break comm` | when an MPE sends a comm bus packet |
+| `break dma` | when an MPE starts a DMA transfer |
+| `break field [N]` | after N video fields (1 if no N): one frame at a time |
+| `break`, `break clear [KIND]` | list them; remove them |
+
+In LLDB a monitor command is `process plugin packet monitor COMMAND`
+(`command alias mon process plugin packet monitor` makes that `mon
+COMMAND`); in VS Code's Debug Console it is the same with a backquote in
+front. The stop reason says what happened (`BIOS call _VidSync`,
+`level 1 interrupt: audio`, `linear DMA reading 0x8074f420 ...`). With the
+BIOS's symbols loaded (below), a stop at a BIOS call shows the whole way
+there, here from Breakout's menu:
+
+![Stopped at the BIOS call _VidSync, called from VideoSync, menu, title and main](images/vscode-bios-call.png)
+
+The threads are named after the overlay they run, if any (`MPE1 spritec`
+above: the sprite library's renderer).
+
+#### Monitor commands
+
+| Command | Does |
+|---|---|
+| `status` | the MPEs: pc, interrupt and exception registers, comm bus, the overlay each runs |
+| `bios-symbols [FILE]` | write a symbol file of the BIOS for LLDB, and print the two commands that load it |
+| `overlays` | the overlays (sections of the program that run from MPE local memory) each MPE holds, and which one runs |
+| `screenshot [FILE]` | save the picture as a PNG file |
+| `dump [MPE] [FILE]` | save an MPE's local memory (`mpe0.bin` ... `mpe3.bin`) |
+| `reset` | load the program again at the next continue; it stops at its entry point |
+| `jit [on\|off]` | the JIT: on to run fast to a point (breakpoints and steps can be missed), then off again |
+| `help` | the list |
+
+![status and overlays in VS Code's Debug Console](images/vscode-monitor.png)
+
+`bios-symbols` writes LLDB's JSON symbol file format: the routines of
+Nuance's BIOS (`bios.cof`) and the name of every BIOS call at the address
+its handler runs from. Load it once per session:
+
+```text
+(lldb) mon bios-symbols /tmp/nuance-bios.json
+(lldb) target modules add /tmp/nuance-bios.json
+(lldb) target modules load --file nuance-bios.json --slide 0
+```
+
+In VS Code the three lines can go in the launch configuration, so that
+every session has the symbols:
+
+```json
+"postRunCommands": [
+  "process plugin packet monitor bios-symbols /tmp/nuance-bios.json",
+  "target modules add /tmp/nuance-bios.json",
+  "target modules load --file nuance-bios.json --slide 0"
+]
+```
+
+#### kprintf
+
+What the program prints with `kprintf` appears in LLDB's terminal and in
+VS Code's Debug Console while it runs.
+
 ### Nuance on another machine
 
-The debug server only listens on `127.0.0.1`. To debug Nuance running on
+The debug server listens on `127.0.0.1`. To debug Nuance running on
 another machine (or in a virtual machine), forward the port over SSH and
 attach to the local end:
 
@@ -282,7 +392,10 @@ ssh -N -L 5555:127.0.0.1:5555 user@other-machine
 ```
 
 This is how LLDB on a Linux PC debugged the Windows build in a VM, with the
-same commands as above.
+same commands as above. With #154, `--gdb HOST:PORT` listens on another
+address instead (`--gdb 0.0.0.0:5555` on every one): anyone who can reach
+it can control the emulator and read its memory, so keep it to networks
+you trust.
 
 ## Debugging on a NUON player
 
@@ -582,11 +695,20 @@ What the N501 taught us on the way, which Nuance did not:
 
 ### In Nuance
 
-- **No watchpoints**: LLDB's `watchpoint set` fails ("Watchpoint creation
-  failed").
-- **A crash does not stop the debugger**: an exception halts the MPE as on
-  the hardware, but the debugger is not told; stop with Ctrl-C to look at
-  it.
+- **Crashes are the ones Nuance raises**: `halt`, `breakpoint` and a
+  program's own writes to `excepsrc`. Nuance does not emulate address
+  errors or register file conflicts, so a program that makes one runs on
+  where the hardware would stop. Without #154 nothing stops at a crash:
+  stop with Ctrl-C to look.
+- **Watchpoints** (#154) are for writes only, and compare the value: a
+  write of the same value does not stop. Without #154, `watchpoint set`
+  fails.
+- **Overlays that share an address**: LLDB keeps one section per address,
+  the first the ELF file has there; code that runs from the others shows
+  without symbols.
+- **LLDB's batch mode** (`lldb -b`) stops running its commands at a stop
+  that is not a breakpoint or a step: a crash, an event breakpoint or a
+  pause. Its `-k` commands run then; or use LLDB interactively.
 - **Speed**: the JIT is off while a debugger is connected.
 - **Stepping is by packet**: `si` and the disassembly view step one
   packet, which may hold several instructions.
