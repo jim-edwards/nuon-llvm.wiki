@@ -682,6 +682,159 @@ a small change does not need a new CD-R.
 **Quick checks** without LLDB: `python3 host/nuondbg.py version`, `regs`,
 and `read ADDR LEN` (hex address).
 
+### Example: Doom
+
+A real game on the N501: Andreas Binner's open-platform port of VM Labs'
+Doom (`Doom - Source Code.zip` in the NUON homebrew collections), built with
+the VM Labs SDK. It is an SDK program debugged through `nuon-cof2elf`, it
+reads the shareware `doom1.wad` (4 MB) from the CD with a CD library of its
+own, and it runs code on every MPE: sound on MPE0, the blitters on MPEs 1
+and 2, the game on MPE3. It needs nuonstub 19 (`nuondbg.py version`).
+
+**Build it** in the port's `doom` directory. The Makefile already compiles
+with `mgcc -g -Os`; with the SDK's tools on `PATH` and `VMLABS` set:
+
+```sh
+mkdir -p merlin
+make merldoom.cof
+nuon-vmstrip -F -o doom.cof merldoom.cof     # for the disc
+nuon-cof2elf merldoom.cof -o doom.elf         # for LLDB: the sources are next to it
+```
+
+**Make the disc**, with the WAD file next to `NUON.CD` where the game looks
+for it, and burn it at 8x:
+
+```sh
+mkdir data && cp doom1.wad data/
+python3 host/mkdebugdisc.py --name "Doom (mgcc -g)" doom.cof --data data --iso debug-doom.iso
+```
+
+**Start the session** as above: switch the player on with the disc in,
+**ESC A** at the warning screen, and the monitor shows the program:
+
+![The debug monitor with Doom on the disc](images/debug-doom-monitor.png)
+
+```sh
+python3 host/nuondbg.py serve --disc
+lldb doom.elf -o "gdb-remote 5555"
+```
+
+The server says that the program's heap (older SDK library) stops at the
+stub: it found the limit in the old C library's `sbrk` and capped it under
+the monitor.
+
+**Turn break-in off while the WAD loads.** Doom's CD library takes over MPE1
+and works the DVD drive through the HAL, the same HAL that the stub uses to
+read the adapter in the background while the program runs (that is what
+lets Ctrl-C stop it). With both going on, the game read nothing on two
+boots of three, and `iso_read` still reported no error; Doom then stops in
+`I_Error` ("doesn't have IWAD or PWAD id"). With break-in off, only a
+breakpoint stops the program, so set one past the load first:
+
+```text
+(lldb) gdb-remote 5555
+Process 1 stopped
+* thread #1, stop reason = signal SIGTRAP
+       frame #0: 0x80010000 doom.elf`__start
+(lldb) process plugin packet monitor break-in off
+break-in is off: only a breakpoint stops the running program
+(lldb) breakpoint set -n G_DoLoadLevel
+Breakpoint 1: where = doom.elf`G_DoLoadLevel + 22 at g_game.c:457, address = 0x8001b660
+(lldb) continue
+Process 1 resuming
+```
+
+"loading doom..." stays on the screen for 20 to 30 seconds while the WAD
+comes off the CD. Then the first demo starts a level, and the title screen
+stays up while the game is stopped:
+
+![Doom stopped at G_DoLoadLevel, its title screen on the TV](images/debug-doom-title.jpg)
+
+```text
+Process 1 stopped
+* thread #1, stop reason = breakpoint 1.1
+       frame #0: 0x8001b660 doom.elf`G_DoLoadLevel at g_game.c:457
+   456 	    //  setting one.
+-> 457 	    skyflatnum = R_FlatNumForName ( SKYFLATNAME );
+(lldb) bt
+* thread #1, stop reason = breakpoint 1.1
+   * frame #0: 0x8001b660 doom.elf`G_DoLoadLevel at g_game.c:457
+     frame #1: 0x8001d4d8 doom.elf`G_InitNew(skill=sk_medium, episode=1, map=5) at g_game.c:1484
+     frame #2: 0x8001da60 doom.elf`G_DoPlayDemo at g_game.c:1620
+     frame #3: 0x8001bc2e doom.elf`G_Ticker at g_game.c:637
+     frame #4: 0x8001ad38 doom.elf`TryRunTics at d_net.c:748
+     frame #5: 0x80018320 doom.elf`D_DoomLoop at d_main.c:400
+     frame #6: 0x80019630 doom.elf`D_DoomMain at d_main.c:1228
+     frame #7: 0x80041f38 doom.elf`main(argc=1, argv=0x800abb24) at i_main.c:79
+(lldb) p gameskill
+(skill_t) sk_medium
+(lldb) p numlumps
+(int) 1264
+(lldb) p lumpinfo[0]
+(lumpinfo_t)  (name = "PLAYPAL", handle = 0, position = 12, size = 10752)
+(lldb) memory read -c 16 0x40300000
+0x40300000: 49 57 41 44 f0 04 00 00 b4 b7 3f 00 00 00 00 1f  IWAD......?.....
+```
+
+The WAD is in SDRAM at `0x40300000`, where the port reads it, and the
+game's index of it has all 1264 lumps.
+
+**Turn break-in back on** and stop where something takes damage in the
+demo:
+
+```text
+(lldb) process plugin packet monitor break-in on
+break-in is on: Ctrl-C stops the running program
+(lldb) breakpoint set -n P_DamageMobj
+Breakpoint 2: where = doom.elf`P_DamageMobj + 24 at p_inter.c:790, address = 0x80029456
+(lldb) continue
+Process 1 resuming
+Process 1 stopped
+* thread #1, stop reason = breakpoint 2.1
+       frame #0: 0x80029456 doom.elf`P_DamageMobj(target=0x803b4eb8, inflictor=0x803b4eb8, source=0x800acefc, damage=0) at p_inter.c:790
+-> 790 	    if ( !(target->flags & MF_SHOOTABLE) )
+(lldb) bt 4
+* thread #1, stop reason = breakpoint 2.1
+   * frame #0: 0x80029456 doom.elf`P_DamageMobj(target=0x803b4eb8, inflictor=0x803b4eb8, source=0x800acefc, damage=0) at p_inter.c:790
+     frame #1: 0x8002b6f8 doom.elf`PTR_ShootTraverse(in=0x00002444) at p_map.c:1014
+     frame #2: 0x8002c902 doom.elf`P_TraverseIntercepts(func=(doom.elf`PTR_ShootTraverse at p_map.c:903), maxfrac=65536) at p_maputl.c:726
+     frame #3: 0x8002cb70 doom.elf`P_PathTraverse(x1=28, y1=115584, x2=22, y2=1945310, flags=3, trav=(doom.elf`PTR_ShootTraverse at p_map.c:903)) at p_maputl.c:882
+(lldb) p target->health
+(int) 30
+(lldb) p target->type
+(mobjtype_t) MT_SHOTGUY
+(lldb) p *target->info
+(mobjinfo_t) {
+  doomednum = 9
+  spawnstate = 207
+  spawnhealth = 30
+  ...
+  painchance = 170
+  ...
+}
+(lldb) thread list
+Process 1 stopped
+* thread #1: tid = 0x0004, 0x80029456 doom.elf`P_DamageMobj(target=0x803b4eb8, inflictor=0x803b4eb8, source=0x800acefc, damage=0) at p_inter.c:790, stop reason = breakpoint 2.1
+  thread #2: tid = 0x0002, 0x20300058 doom.elf
+  thread #3: tid = 0x0003, 0x2030005a doom.elf
+```
+
+![Doom stopped in P_DamageMobj, a shotgun guy about to be hit](images/debug-doom-damage.jpg)
+
+A hitscan attack (`PTR_ShootTraverse`) has hit the shotgun guy in the
+middle of the screen, who still has all of his 30 health. At the
+function's first line,
+`inflictor` and `damage` show what their registers held before `mgcc`'s
+copies (see [Building a program for debugging](#building-a-program-for-debugging)):
+`next` once. Threads 2 and 3 are the blitters on MPEs 1 and 2, halted while
+MPE3 is stopped. MPE0 is not listed: on the N501 the BIOS owns it.
+
+**End the session there.** A `continue` from this stop lost the stub (the
+TV went black, and the player needed a power cycle), while stops at the
+title screen resumed fine. The
+suspect is halting the blitters in the middle of their DMA; see
+[Limits](#on-a-player).
+
 ### How the stub works
 
 ![How nuonstub stops and resumes a program](images/debug-stop.svg)
@@ -788,6 +941,16 @@ What the N501 taught us on the way, which Nuance did not:
 - **Break-in waits for the program's own code**: a program inside a long
   BIOS call stops when the call returns, and code running from MPE local
   memory is not stopped until it is back in main memory.
+- **Programs that use the HAL themselves** (a CD library such as Doom's)
+  can fail while the stub reads the adapter in the background for
+  break-in: `process plugin packet monitor break-in off` stops those reads
+  (nuonstub 19), and only breakpoints stop the program then. `detach`
+  turns them back on.
+- **Stops while other MPEs are busy**: continuing from a stop in the
+  middle of Doom's play, with its blitters halted, lost the stub, and the
+  player needed a power cycle; so did a second stop while Doom's CD
+  library had MPE1. Stops with the other MPEs idle resume fine. Make a
+  stop like that the last one of the session.
 - **2-byte packets**: on MPE3 the 4-byte trap covers the start of the next
   packet too, so a jump straight to that next packet while the breakpoint
   is set goes wrong, and a breakpoint on that next packet is refused (LLDB
@@ -817,7 +980,8 @@ What the N501 taught us on the way, which Nuance did not:
 | Breakpoints stay grey (unverified), or stop on the wrong line | The ELF file is not the one the COFF file was linked with: link both from the same objects. |
 | Variables show as "optimized out" | The code was built with optimization: build with `-O0` while debugging. |
 | The player stays at the warning screen and `ESC p` shows DATA high 0% of the time | The BIOS lost track of the adapter part way through: after an `ESC i`, or with old firmware that took a pause of the bus clock for the player switching off. Power cycle the player; update the firmware. |
-| `ESC A` does nothing at the warning screen | The BIOS did not find the gamepad: check `ESC p`, and that the adapter is in port 1. |
+| `ESC A` does nothing at the warning screen | The BIOS did not find the gamepad: check `ESC p`, and that the adapter is in port 1. If the player was off for less than 3 seconds, the adapter kept the IDs of the last boot and the new BIOS never asks for the gamepad: switch the player off for at least 5 seconds. |
+| A program that reads files from the CD itself finds nothing under the debugger, but works when started with A or START | The stub's background reads for break-in get in the way of its HAL calls: `process plugin packet monitor break-in off` before `continue`, with a breakpoint past the loading (see [Example: Doom](#example-doom)). |
 | `nuondbg.py` gets no answer | The monitor is not running (it shows the program's name once past the warning screen), or the debug link port is not the right one (`--port`). |
 | The stub answers some commands but not others | A stray byte on the debug link port (a modem probe) put it one byte out of step. Set up the udev rule; write a single zero byte to the debug link port to put it back in step. |
 | The adapter's ports vanish and come back | It was reflashed or reset; open the console again. |
