@@ -682,6 +682,20 @@ a small change does not need a new CD-R.
 **Quick checks** without LLDB: `python3 host/nuondbg.py version`, `regs`,
 and `read ADDR LEN` (hex address).
 
+**Monitor commands on a player** (`process plugin packet monitor ...`):
+
+| Command | Does |
+|---|---|
+| `break-in [on\|off]` | whether Ctrl-C can stop the running program; off for programs that drive the HAL hard themselves (nuonstub 19) |
+| `all-stop [on\|off]` | on (the default): a stop halts all the program's MPEs. Off: only the MPEs with breakpoints; the others run on, and a step on their threads is refused |
+| `write ADDR FILE` | write a file into the program's memory (hex address), checked by CRC; about 4 KB a second |
+
+**Program output.** What the program prints with `kprintf`, or writes to
+stdout and stderr (`printf`), appears in LLDB's terminal each time the
+program stops (nuonstub 20; 21 for more than one line per stream: a
+player's BIOS has no console and fails those writes, and the C library then
+gives up on the stream). The stub keeps the last 2 KB between two stops.
+
 ### Example: Doom
 
 A real game on the N501: Andreas Binner's open-platform port of VM Labs'
@@ -689,7 +703,9 @@ Doom (`Doom - Source Code.zip` in the NUON homebrew collections), built with
 the VM Labs SDK. It is an SDK program debugged through `nuon-cof2elf`, it
 reads the shareware `doom1.wad` (4 MB) from the CD with a CD library of its
 own, and it runs code on every MPE: sound on MPE0, the blitters on MPEs 1
-and 2, the game on MPE3. It needs nuonstub 19 (`nuondbg.py version`).
+and 2, the game on MPE3. It needs nuonstub 21 (`nuondbg.py version`): with
+an older one, a `continue` from a stop in the middle of the game loses the
+stub.
 
 **Build it** in the port's `doom` directory. The Makefile already compiles
 with `mgcc -g -Os`; with the SDK's tools on `PATH` and `VMLABS` set:
@@ -779,6 +795,52 @@ Process 1 stopped
 The WAD is in SDRAM at `0x40300000`, where the port reads it, and the
 game's index of it has all 1264 lumps.
 
+**Or leave the CD alone.** The CD phase does not always work under the
+debugger, and a flaky drive makes it worse. The debugger can put the WAD
+where the CD library would, and the game can jump over the CD code. It
+takes 17 minutes over the link, so raise LLDB's packet timeout first:
+
+```text
+(lldb) settings set plugin.process.gdb-remote.packet-timeout 1500
+(lldb) gdb-remote 5555
+(lldb) breakpoint set -f d_main.c -l 600
+Breakpoint 1: where = doom.elf`IdentifyVersion + 44 at d_main.c:600, address = 0x800186c8
+(lldb) continue
+Process 1 stopped
+* thread #1, stop reason = breakpoint 1.1
+       frame #0: 0x800186c8 doom.elf`IdentifyVersion at d_main.c:600
+-> 600 		CDInit();
+(lldb) process plugin packet monitor write 40300000 doom1.wad
+wrote 4196020 bytes at 40300000 in 1003 s
+(lldb) thread jump -f d_main.c -l 614
+(lldb) breakpoint set -n G_DoLoadLevel
+(lldb) continue
+Process 1 resuming
+                            DOOM Shareware Startup v1.10
+V_Init: allocate screens.
+M_LoadDefaults: Load system defaults.
+Z_Init: Init zone memory allocation daemon.
+W_Init: Init WADfiles.
+ adding doom1.wad
+===========================================================================
+                                Shareware!
+===========================================================================
+M_Init: Init miscellaneous info.
+R_Init: Init DOOM refresh daemon - [                   ]..
+...
+S_Init: Setting up sound.
+S_Init: default sfx volume 8
+HU_Init: Setting up heads up display.
+ST_Init: Init status bar.
+Process 1 stopped
+* thread #1, stop reason = breakpoint 2.1
+       frame #0: 0x8001b660 doom.elf`G_DoLoadLevel at g_game.c:457
+```
+
+Line 614 is the first line after the CD code. The startup log is Doom's
+`printf` and `fprintf(stderr, ...)`, which the stub passes on at the stop.
+Break-in can stay on all the way, since nothing else uses the HAL.
+
 **Turn break-in back on** and stop where something takes damage in the
 demo:
 
@@ -829,11 +891,34 @@ copies (see [Building a program for debugging](#building-a-program-for-debugging
 `next` once. Threads 2 and 3 are the blitters on MPEs 1 and 2, halted while
 MPE3 is stopped. MPE0 is not listed: on the N501 the BIOS owns it.
 
-**End the session there.** A `continue` from this stop lost the stub (the
-TV went black, and the player needed a power cycle), while stops at the
-title screen resumed fine. The
-suspect is halting the blitters in the middle of their DMA; see
-[Limits](#on-a-player).
+**Continue, and stop again.** The demo plays on from there, and Ctrl-C
+stops it wherever it is drawing:
+
+```text
+(lldb) breakpoint disable 2
+(lldb) continue
+Process 1 resuming
+(lldb) process interrupt
+Process 1 stopped
+* thread #1, stop reason = signal SIGINT
+       frame #0: 0x8003d860 doom.elf`V_DrawPatch(x=284, y=179, scrn=0, patch=0x80358ea8) at v_video.c:272
+-> 272 			BlitToVideo(source, 1, 0, 0, 1, count, x, y+column->topdelta);
+(lldb) thread list
+Process 1 stopped
+* thread #1: tid = 0x0004, 0x8003d860 doom.elf`V_DrawPatch(x=284, y=179, scrn=0, patch=0x80358ea8) at v_video.c:272, stop reason = signal SIGINT
+  thread #2: tid = 0x0002, 0x20300058 doom.elf
+  thread #3: tid = 0x0003, 0x20300054 doom.elf
+(lldb) continue
+Process 1 resuming
+```
+
+![Doom's demo playing on after stops in the middle of it](images/debug-doom-continued.jpg)
+
+Before nuonstub 21, a `continue` from a stop like this lost the stub:
+LLDB, unwinding the blitters' threads, read where their `r30` pointed
+(`0x10000`, where the N501 has no memory), and the stub's load from there
+never finished. `nuondbg.py` now refuses addresses outside the player's
+memory map.
 
 ### How the stub works
 
@@ -878,6 +963,10 @@ suspect is halting the blitters in the middle of their DMA; see
   step on an MPE's thread runs that MPE alone, with the MPE's own single
   step: one packet, a branch together with its delay slots, and `rti` to
   where it returns.
+- **Program output** (nuonstub 20): the stub points two entries of the
+  BIOS's jump table at itself, `kprintf` (an empty routine on the N501)
+  and `_FileWrite`, and keeps what goes to `kprintf`, stdout and stderr in
+  a 2 KB ring that `nuondbg.py` reads at each stop.
 - **Faults**: while the program runs, the stub clears the halt bits of the
   `halt` instruction and of the error exceptions (`excephalten`), so a
   fault raises the exception interrupt instead of halting MPE3. LLDB shows
@@ -906,6 +995,8 @@ What the N501 taught us on the way, which Nuance did not:
   writes a stale word next to it. The debugger writes whole pairs.
 - Never DMA from MPE3 into MPE3's own window (`0x21800000`): it locks the
   bus until the player is switched off.
+- A load from an address with no memory behind it (`0x10000`) never
+  finishes: no exception, MPE3 just stops, and the stub with it.
 
 ## Limits
 
@@ -946,11 +1037,11 @@ What the N501 taught us on the way, which Nuance did not:
   break-in: `process plugin packet monitor break-in off` stops those reads
   (nuonstub 19), and only breakpoints stop the program then. `detach`
   turns them back on.
-- **Stops while other MPEs are busy**: continuing from a stop in the
-  middle of Doom's play, with its blitters halted, lost the stub, and the
-  player needed a power cycle; so did a second stop while Doom's CD
-  library had MPE1. Stops with the other MPEs idle resume fine. Make a
-  stop like that the last one of the session.
+- **Stops while a CD library works the drive**: a second stop while
+  Doom's CD library had MPE1 lost the stub once, before nuonstub 21 (so
+  maybe the same bad read as above). `monitor write` avoids the CD phase.
+- **`monitor write` is slow**: about 4 KB a second, a quarter of what the
+  link carries.
 - **2-byte packets**: on MPE3 the 4-byte trap covers the start of the next
   packet too, so a jump straight to that next packet while the breakpoint
   is set goes wrong, and a breakpoint on that next packet is refused (LLDB
@@ -982,6 +1073,8 @@ What the N501 taught us on the way, which Nuance did not:
 | The player stays at the warning screen and `ESC p` shows DATA high 0% of the time | The BIOS lost track of the adapter part way through: after an `ESC i`, or with old firmware that took a pause of the bus clock for the player switching off. Power cycle the player; update the firmware. |
 | `ESC A` does nothing at the warning screen | The BIOS did not find the gamepad: check `ESC p`, and that the adapter is in port 1. If the player was off for less than 3 seconds, the adapter kept the IDs of the last boot and the new BIOS never asks for the gamepad: switch the player off for at least 5 seconds. |
 | A program that reads files from the CD itself finds nothing under the debugger, but works when started with A or START | The stub's background reads for break-in get in the way of its HAL calls: `process plugin packet monitor break-in off` before `continue`, with a breakpoint past the loading (see [Example: Doom](#example-doom)). |
+| The program's `printf` output stops after its first line | nuonstub 20: the BIOS fails the write and the C library gives up on the stream. Make the disc again with the current monitor (nuonstub 21). |
+| LLDB loses the connection during `monitor write` | The write took longer than LLDB's packet timeout: `settings set plugin.process.gdb-remote.packet-timeout 1500` before `gdb-remote`. Start LLDB again, connect (the program is still stopped) and write again. |
 | `nuondbg.py` gets no answer | The monitor is not running (it shows the program's name once past the warning screen), or the debug link port is not the right one (`--port`). |
 | The stub answers some commands but not others | A stray byte on the debug link port (a modem probe) put it one byte out of step. Set up the udev rule; write a single zero byte to the debug link port to put it back in step. |
 | The adapter's ports vanish and come back | It was reflashed or reset; open the console again. |
